@@ -19,5 +19,279 @@
     "subhead": "We read every commit. Even the ones that just say fix.",
     "accent": "#1de9b6",
     "surface": "#0a0a0f"
-  }
+  },
+  "scenarios": [
+    {
+      "key": "ai-habits",
+      "name": "AI habits",
+      "lang": "en",
+      "headline": "How do you really use AI?",
+      "lede": "Four questions. Tap an answer to each.",
+      "start": "Start",
+      "intent": "How the visitor uses AI coding tools at work: how much they trust them, and how they check the output.",
+      "result": {
+        "writer": "model",
+        "voice": "A hard but friendly roast from a senior engineer who has reviewed too much AI-written code. Dry and specific. Roast the habits the answers reveal, never the person.",
+        "title": "AI habits review",
+        "verdict": "The verdict",
+        "strengths": "Strengths",
+        "actions": "Action items",
+        "answers": "Your answers"
+      },
+      "questions": [
+        {
+          "text": "An AI tool suggests a 40-line function. What do you do?",
+          "options": [
+            {
+              "text": "Press Tab and keep typing",
+              "points": {
+                "tab": 2
+              }
+            },
+            {
+              "text": "Read it, then press Tab",
+              "points": {
+                "prompter": 2
+              }
+            },
+            {
+              "text": "Rewrite it by hand",
+              "points": {
+                "skeptic": 2
+              }
+            }
+          ]
+        },
+        {
+          "text": "How do you write a prompt?",
+          "options": [
+            {
+              "text": "Three words and hope",
+              "points": {
+                "tab": 2
+              }
+            },
+            {
+              "text": "A page of context and examples",
+              "points": {
+                "prompter": 2
+              }
+            },
+            {
+              "text": "I don't. I ask a colleague",
+              "points": {
+                "skeptic": 2
+              }
+            }
+          ]
+        },
+        {
+          "text": "The AI's code passes the tests. Do you trust it?",
+          "options": [
+            {
+              "text": "Tests pass, ship it",
+              "points": {
+                "tab": 2
+              }
+            },
+            {
+              "text": "I add more tests first",
+              "points": {
+                "prompter": 1,
+                "skeptic": 1
+              }
+            },
+            {
+              "text": "I never trust it",
+              "points": {
+                "skeptic": 2
+              }
+            }
+          ]
+        },
+        {
+          "text": "How many AI tools do you pay for?",
+          "options": [
+            {
+              "text": "None",
+              "points": {
+                "skeptic": 1
+              }
+            },
+            {
+              "text": "One or two",
+              "points": {
+                "prompter": 1
+              }
+            },
+            {
+              "text": "I've lost count",
+              "points": {
+                "tab": 1,
+                "prompter": 1
+              }
+            }
+          ]
+        }
+      ],
+      "outcomes": [
+        {
+          "key": "tab",
+          "label": "Tab Key Loyalist",
+          "verdict": "The AI writes, you press Tab. Your keyboard has one worn key and it is not the one for thinking.",
+          "strengths": [
+            "Ships fast. Somebody has to."
+          ],
+          "actions": [
+            "Read one suggestion all the way through before accepting it."
+          ]
+        },
+        {
+          "key": "prompter",
+          "label": "Prompt Whisperer",
+          "verdict": "Your prompts are longer than the code they produce. At this point the AI should be paying you.",
+          "strengths": [
+            "Checks the output before trusting it."
+          ],
+          "actions": [
+            "Try writing the function first. The prompt might be the slower path."
+          ]
+        },
+        {
+          "key": "skeptic",
+          "label": "Last Human Coder",
+          "verdict": "You still write every line yourself. Admirable, slow, and about to be outvoted by your own team.",
+          "strengths": [
+            "Understands every line in the codebase."
+          ],
+          "actions": [
+            "Let the tool write one test this week. Just one."
+          ]
+        }
+      ]
+    },
+    {
+      "key": "upgaming-role",
+      "name": "რომელი როლი მოგერგება",
+      "lang": "ka",
+      "headline": "რომელი როლი მოგერგება?",
+      "lede": "სამი კითხვა. აირჩიე პასუხი.",
+      "start": "დაწყება",
+      "intent": "Which kind of engineering role at Upgaming fits the visitor, from how they like to work.",
+      "result": {
+        "writer": "outcomes",
+        "title": "შენი როლი",
+        "verdict": "დასკვნა",
+        "strengths": "ძლიერი მხარე",
+        "actions": "შემდეგი ნაბიჯი",
+        "answers": "შენი პასუხები"
+      },
+      "questions": [
+        {
+          "text": "როგორ იწყებ ახალ ამოცანას?",
+          "options": [
+            {
+              "text": "პირდაპირ კოდს ვწერ",
+              "points": {
+                "backend": 2
+              }
+            },
+            {
+              "text": "ჯერ ესკიზს ვხატავ",
+              "points": {
+                "frontend": 2
+              }
+            },
+            {
+              "text": "ჯერ მონაცემებს ვუყურებ",
+              "points": {
+                "data": 2
+              }
+            }
+          ]
+        },
+        {
+          "text": "რა გახარებს სამსახურში ყველაზე მეტად?",
+          "options": [
+            {
+              "text": "სწრაფი და მდგრადი სისტემა",
+              "points": {
+                "backend": 2
+              }
+            },
+            {
+              "text": "ლამაზი და მარტივი ინტერფეისი",
+              "points": {
+                "frontend": 2
+              }
+            },
+            {
+              "text": "ზუსტი პროგნოზი",
+              "points": {
+                "data": 2
+              }
+            }
+          ]
+        },
+        {
+          "text": "რას აკეთებ, როცა რამე ფუჭდება?",
+          "options": [
+            {
+              "text": "ლოგებს ვკითხულობ",
+              "points": {
+                "backend": 1
+              }
+            },
+            {
+              "text": "ეკრანს ვამოწმებ",
+              "points": {
+                "frontend": 1
+              }
+            },
+            {
+              "text": "გრაფიკს ვაგებ",
+              "points": {
+                "data": 1
+              }
+            }
+          ]
+        }
+      ],
+      "outcomes": [
+        {
+          "key": "backend",
+          "label": "ბექენდ ინჟინერი",
+          "verdict": "შენთვის ყველაზე საინტერესო ის არის, რაც ეკრანს მიღმა ხდება.",
+          "strengths": [
+            "სისტემას ბოლომდე იგებ."
+          ],
+          "actions": [
+            "ნახე ბექენდის ვაკანსიები lifeat.upgaming.com-ზე."
+          ]
+        },
+        {
+          "key": "frontend",
+          "label": "ფრონტენდ ინჟინერი",
+          "verdict": "შენ გინდა, რომ ყველაფერი ლამაზად და მარტივად მუშაობდეს.",
+          "strengths": [
+            "დეტალს ვერაფერი გამოგეპარება."
+          ],
+          "actions": [
+            "ნახე ფრონტენდის ვაკანსიები lifeat.upgaming.com-ზე."
+          ]
+        },
+        {
+          "key": "data",
+          "label": "მონაცემთა ანალიტიკოსი",
+          "verdict": "შენ ჯერ ციფრებს ენდობი და მხოლოდ მერე ყველაფერ დანარჩენს.",
+          "strengths": [
+            "გადაწყვეტილებას ფაქტებით იღებ."
+          ],
+          "actions": [
+            "ნახე ანალიტიკის ვაკანსიები lifeat.upgaming.com-ზე."
+          ]
+        }
+      ]
+    }
+  ]
 }

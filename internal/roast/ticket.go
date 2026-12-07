@@ -7,34 +7,21 @@ import (
 	"github.com/upgaming/roaster/internal/receipt"
 )
 
+var (
+	center = receipt.Style{Align: receipt.AlignCenter}
+	bold   = receipt.Style{Align: receipt.AlignCenter, Bold: true}
+	gap    = receipt.Feed{Lines: 1}
+	brk    = receipt.Feed{Lines: 2}
+)
+
 // Doc lays out the printed audit.
 func (r Roast) Doc(ev event.Event, terminal string) *receipt.Doc {
-	var (
-		center = receipt.Style{Align: receipt.AlignCenter}
-		heavy  = receipt.Rule{Char: ev.HeavyRuleChar()}
-		gap    = receipt.Feed{Lines: 1}
-		brk    = receipt.Feed{Lines: 2}
-
-		// Double size keeps the letterforms in proportion.
-		head = receipt.Style{Align: receipt.AlignCenter, Bold: true, Double: true}
-	)
-
-	// A masthead that outruns the 21 double-width columns falls back to single
-	// width rather than wrapping across two lines.
-	if len([]rune(ev.Receipt.Title)) > receipt.Width()/2 {
-		head = receipt.Style{Align: receipt.AlignCenter, Bold: true, Tall: true}
+	if r.Pack == Questions {
+		return r.answered(ev, terminal)
 	}
-
-	d := &receipt.Doc{}
+	heavy := receipt.Rule{Char: ev.HeavyRuleChar()}
+	d := masthead(ev, ev.Receipt.Title, terminal)
 	d.Add(
-		gap,
-		receipt.Image{Name: ev.Receipt.Logo},
-		brk,
-		receipt.Text{Value: ev.Receipt.Title, Style: head, Bleed: true},
-		gap,
-		receipt.Text{Value: fmt.Sprintf("Terminal #%s  |  %s", terminal, ev.Name), Style: center},
-		brk,
-
 		heavy,
 		receipt.KV{Label: "Candidate", Value: PackFor(r.Pack).At + r.Handle},
 		receipt.KV{Label: "Audited", Value: r.At.Format("2 Jan 2006, 15:04")},
@@ -45,7 +32,7 @@ func (r Roast) Doc(ev event.Event, terminal string) *receipt.Doc {
 		d.Add(brk, receipt.Hero{Caption: "Roast severity: " + r.ScoreTag, Value: r.Score})
 	}
 	if r.Archetype != "" {
-		d.Add(gap, receipt.Text{Value: r.Archetype, Style: receipt.Style{Align: receipt.AlignCenter, Bold: true}})
+		d.Add(gap, receipt.Text{Value: r.Archetype, Style: bold})
 	}
 
 	d.Add(
@@ -93,7 +80,81 @@ func (r Roast) Doc(ev event.Event, terminal string) *receipt.Doc {
 	for _, a := range r.Actions {
 		d.Add(receipt.Para{Value: a, Mark: "[ ] "})
 	}
+	r.stub(d, ev)
+	return d
+}
 
+// answered lays out a questions-pack result, under the scenario's own
+// headings, so a result that is not a roast never prints like one.
+func (r Roast) answered(ev event.Event, terminal string) *receipt.Doc {
+	sc, _ := ev.Scenario(r.Scenario)
+	sc.Normalise()
+	title := sc.Result.Title
+	if title == "" {
+		title = ev.Receipt.Title
+	}
+	heavy := receipt.Rule{Char: ev.HeavyRuleChar()}
+	d := masthead(ev, title, terminal)
+	d.Add(
+		heavy,
+		receipt.KV{Label: sc.Name, Value: r.At.Format("2 Jan 2006, 15:04")},
+		heavy,
+	)
+	if r.Archetype != "" {
+		d.Add(brk, receipt.Text{Value: r.Archetype, Style: receipt.Style{Align: receipt.AlignCenter, Bold: true, Tall: true}})
+	}
+	d.Add(
+		brk,
+		receipt.Section{Label: sc.Result.Verdict},
+		gap,
+		receipt.Para{Value: "“" + r.Verdict + "”"},
+	)
+	if len(r.Strengths) > 0 {
+		d.Add(brk, receipt.Section{Label: sc.Result.Strengths}, gap)
+		for _, s := range r.Strengths {
+			d.Add(receipt.Para{Value: s, Mark: "+ "})
+		}
+	}
+	if len(r.Actions) > 0 {
+		d.Add(brk, receipt.Section{Label: sc.Result.Actions}, gap)
+		for _, a := range r.Actions {
+			d.Add(receipt.Para{Value: a, Mark: "[ ] "})
+		}
+	}
+	if len(r.Answers) > 0 {
+		d.Add(brk, receipt.Section{Label: sc.Result.Answers})
+		for _, a := range r.Answers {
+			d.Add(gap, receipt.Para{Value: a.Title}, receipt.Para{Value: a.Value, Mark: "> "})
+		}
+	}
+	r.stub(d, ev)
+	return d
+}
+
+// masthead is the logo, the title and the stand, the same on every receipt.
+func masthead(ev event.Event, title, terminal string) *receipt.Doc {
+	// Double size keeps the letterforms in proportion. A masthead that
+	// outruns the 21 double-width columns falls back to single width rather
+	// than wrapping across two lines.
+	head := receipt.Style{Align: receipt.AlignCenter, Bold: true, Double: true}
+	if len([]rune(title)) > receipt.Width()/2 {
+		head = receipt.Style{Align: receipt.AlignCenter, Bold: true, Tall: true}
+	}
+	d := &receipt.Doc{}
+	d.Add(
+		gap,
+		receipt.Image{Name: ev.Receipt.Logo},
+		brk,
+		receipt.Text{Value: title, Style: head, Bleed: true},
+		gap,
+		receipt.Text{Value: fmt.Sprintf("Terminal #%s  |  %s", terminal, ev.Name), Style: center},
+		brk,
+	)
+	return d
+}
+
+// stub is the QR to the share page and the tear-off hiring line.
+func (r Roast) stub(d *receipt.Doc, ev event.Event) {
 	share := ev.ShareURL(r.Code)
 	d.Add(
 		brk,
@@ -107,7 +168,7 @@ func (r Roast) Doc(ev event.Event, terminal string) *receipt.Doc {
 		gap,
 	)
 	if ev.Receipt.Stub != "" {
-		d.Add(receipt.Text{Value: ev.Receipt.Stub, Style: receipt.Style{Align: receipt.AlignCenter, Bold: true}})
+		d.Add(receipt.Text{Value: ev.Receipt.Stub, Style: bold})
 	}
 	// The count belongs to the event, not the person. Everyone standing at the
 	// same stand is looking at the same open roles.
@@ -119,7 +180,6 @@ func (r Roast) Doc(ev event.Event, terminal string) *receipt.Doc {
 		d.Add(receipt.Text{Value: hiring, Style: center})
 	}
 	d.Add(receipt.Cut{})
-	return d
 }
 
 // An empty calendar still prints its grid. The page of blank days is the joke.

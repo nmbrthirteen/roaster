@@ -45,8 +45,27 @@ func TestTheMenuListsGitHubFirst(t *testing.T) {
 	}
 }
 
-func TestEveryPackCanFillTheScreenAndTheReceipt(t *testing.T) {
+// accounts are the packs that read an account. The questions pack reads none,
+// so the audit screen and the account receipt never show for it.
+func accounts() map[string]Pack {
+	out := map[string]Pack{}
 	for key, p := range packs {
+		if p.Lookup != LookupQuestions {
+			out[key] = p
+		}
+	}
+	return out
+}
+
+func TestTheQuestionsPackStandsInForAnEventWithNoScenario(t *testing.T) {
+	p := packs[Questions]
+	if p.Key != Questions || p.Name == "" || p.Headline == "" || p.Lede == "" || p.Lookup != LookupQuestions {
+		t.Errorf("the questions pack needs a key, name, headline and lede, got %+v", p)
+	}
+}
+
+func TestEveryPackCanFillTheScreenAndTheReceipt(t *testing.T) {
+	for key, p := range accounts() {
 		if p.Key != key || p.Name == "" || p.Headline == "" || p.HandleChars == "" || p.HandleMax == 0 {
 			t.Errorf("%s: the entry screen needs a key, name, headline and handle rule", key)
 		}
@@ -79,7 +98,7 @@ func TestASearchGoesToThePackThatCanSearch(t *testing.T) {
 }
 
 func TestEveryPackTellsTheKioskHowToLookPeopleUp(t *testing.T) {
-	for key, p := range packs {
+	for key, p := range accounts() {
 		if p.Lede == "" || p.Note == "" || p.Fetching == "" || p.Worst == "" || p.When == "" {
 			t.Errorf("%s: the entry screen, the audit screen and the receipt need their copy", key)
 		}

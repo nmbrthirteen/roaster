@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/upgaming/roaster/internal/linkedin"
+	"github.com/upgaming/roaster/internal/questions"
 	"github.com/upgaming/roaster/internal/roast"
 	"github.com/upgaming/roaster/internal/secret"
 )
@@ -27,8 +28,9 @@ func (s *Server) source() (roast.Provider, error) {
 	switch cfg.Provider {
 	case "", "demo":
 		return roast.Router{
-			roast.GitHub:   roast.Demo{},
-			roast.LinkedIn: linkedin.Audit{Source: linkedin.Demo{}},
+			roast.GitHub:    roast.Demo{},
+			roast.LinkedIn:  linkedin.Audit{Source: linkedin.Demo{}},
+			roast.Questions: questions.Audit{},
 		}, nil
 	case "remote":
 		if cfg.RemoteURL == "" {

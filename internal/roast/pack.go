@@ -11,6 +11,9 @@ const GitHub = "github"
 
 const LinkedIn = "linkedin"
 
+// Questions asks the event's scenario instead of reading an account.
+const Questions = "questions"
+
 // Pack is everything the stand shows or prints that names a social. Adding a
 // social is a Pack here and a Provider behind the Router.
 type Pack struct {
@@ -25,7 +28,8 @@ type Pack struct {
 
 	// Lookup is how a visitor names their account: LookupHandle sends what
 	// they type straight to the audit, LookupSearch shows the people it
-	// matches and audits the one they pick.
+	// matches and audits the one they pick. LookupQuestions names no account:
+	// the visitor answers the event's scenario instead.
 	Lookup string `json:"lookup"`
 	// Link is a regexp whose first group pulls the handle out of a pasted
 	// profile link. A link skips the search.
@@ -68,8 +72,9 @@ type Step struct {
 }
 
 const (
-	LookupHandle = "handle"
-	LookupSearch = "search"
+	LookupHandle    = "handle"
+	LookupSearch    = "search"
+	LookupQuestions = "questions"
 
 	FeedLog  = "log"
 	FeedList = "list"
@@ -184,6 +189,15 @@ var packs = map[string]Pack{
 			"We went looking for your worst line.",
 			"With nothing written, your profile is technically flawless.",
 		},
+	},
+	// The scenario brings the words. These stand in for an event with none.
+	Questions: {
+		Key:      Questions,
+		Name:     "Questions",
+		Headline: "A few questions",
+		Lede:     "Tap an answer to each one",
+		Lookup:   LookupQuestions,
+		Steps:    []Step{{"verdict", "Writing your result"}},
 	},
 }
 

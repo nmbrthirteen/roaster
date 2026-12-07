@@ -28,6 +28,7 @@ import (
 	"github.com/upgaming/roaster/internal/audit"
 	"github.com/upgaming/roaster/internal/github"
 	"github.com/upgaming/roaster/internal/linkedin"
+	"github.com/upgaming/roaster/internal/questions"
 	"github.com/upgaming/roaster/internal/roast"
 	"github.com/upgaming/roaster/internal/verdict"
 )
@@ -110,6 +111,9 @@ func main() {
 		}
 		slog.Info("linkedin", "source", cfg.linkedIn)
 	}
+	// The stand sends the scenario with the answers, so this needs no event
+	// files, only a model to write in the scenario's voice.
+	packs[roast.Questions] = modelRouter{audit: questions.Audit{}, writers: writers, fallback: defaultModel(cfg)}
 	var router roast.Provider = packs
 	var printed func(string)
 	if cfg.strapiURL != "" && cfg.strapiToken != "" {

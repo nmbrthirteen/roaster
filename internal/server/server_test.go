@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -266,5 +267,69 @@ func TestASearchOnAHandlePackIsRefusedInWords(t *testing.T) {
 	json.Unmarshal(res.Body.Bytes(), &reply)
 	if reply.Error == "" {
 		t.Errorf("a GitHub stand cannot search by name, and should say so")
+	}
+}
+
+// A questions stand asks its event's scenario and prints what the answers earn.
+func TestAQuestionsStandAsksTheEventsScenario(t *testing.T) {
+	dir := t.TempDir()
+	raw := `{"code":"meetup","name":"Meetup","scenarios":[{"key":"role","name":"როლი","lang":"ka","headline":"რომელი როლი?","start":"დაწყება",
+		"questions":[{"text":"როგორ იწყებ?","options":[{"text":"კოდით","points":{"b":1}},{"text":"ესკიზით","points":{"f":1}}]}],
+		"outcomes":[{"key":"b","label":"ბექენდი","verdict":"ეკრანს მიღმა."},{"key":"f","label":"ფრონტენდი","verdict":"ეკრანზე."}]}]}`
+	if err := os.WriteFile(filepath.Join(dir, "meetup.json"), []byte(raw), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	cfg := config.Defaults()
+	cfg.EventsDir, cfg.Event, cfg.Pack, cfg.Printer, cfg.Provider = dir, "meetup", roast.Questions, "", "demo"
+	s, err := New(Options{Config: cfg, Saved: cfg, Path: filepath.Join(t.TempDir(), "roaster.json")})
+	if err != nil {
+		t.Fatal(err)
+	}
+	h := s.Handler()
+
+	page := get(t, h, "/kiosk").Body.String()
+	for _, want := range []string{`<html lang="ka">`, "რომელი როლი?", `id="begin"`, "დაწყება", `"asked":`} {
+		if !strings.Contains(page, want) {
+			t.Errorf("the page should carry %q", want)
+		}
+	}
+
+	w := get(t, h, "/api/roast?answers=1")
+	if !strings.Contains(w.Body.String(), `"phase":"done"`) || !strings.Contains(w.Body.String(), "ფრონტენდი") {
+		t.Fatalf("the answers should come back as a result, got %s", w.Body.String())
+	}
+	_, done, _ := strings.Cut(w.Body.String(), `"phase":"done","roast":`)
+	var r struct{ Code string }
+	json.NewDecoder(strings.NewReader(done)).Decode(&r)
+	if w := get(t, h, "/receipt.bin?code="+r.Code); w.Code != http.StatusOK || w.Body.Len() == 0 {
+		t.Errorf("the result should be printable, got %d", w.Code)
+	}
+
+	for _, bad := range []string{"/api/roast", "/api/roast?answers=7", "/api/roast?answers=x"} {
+		if w := get(t, h, bad); w.Code == http.StatusOK && !strings.Contains(w.Body.String(), `"phase":"error"`) {
+			t.Errorf("%s should be refused, got %d %s", bad, w.Code, w.Body.String())
+		}
+	}
+}
+
+// Snow is on until the hidden menu turns it off, and the switch sticks.
+func TestTheMenuTurnsTheSnowOff(t *testing.T) {
+	h := testServer(t)
+	if !strings.Contains(get(t, h, "/kiosk").Body.String(), `<canvas id="snow"`) {
+		t.Fatalf("a new stand should draw the snow canvas")
+	}
+
+	for _, v := range []string{"blizzard", "off"} {
+		req := httptest.NewRequest(http.MethodPost, "/admin/settings", strings.NewReader("snow="+v))
+		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+		req.Header.Set("X-Admin-Pin", "1379")
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, req)
+		if want := map[string]int{"blizzard": http.StatusBadRequest, "off": http.StatusOK}[v]; w.Code != want {
+			t.Errorf("snow=%s: got %d, want %d", v, w.Code, want)
+		}
+	}
+	if strings.Contains(get(t, h, "/kiosk").Body.String(), `<canvas id="snow"`) {
+		t.Errorf("the snow should be gone once the menu turns it off")
 	}
 }

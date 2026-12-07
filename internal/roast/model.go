@@ -76,4 +76,9 @@ type Roast struct {
 	Heat [][7]int `json:"heat,omitempty"`
 
 	Hiring string `json:"hiring"` // stub line, filled from open vacancies
+
+	// Scenario is the key of the questions a questions-pack roast answered,
+	// and Answers each question with the option picked.
+	Scenario string    `json:"scenario,omitempty"`
+	Answers  []Finding `json:"answers,omitempty"`
 }

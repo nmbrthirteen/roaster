@@ -3,6 +3,8 @@ package roast
 import (
 	"context"
 	"crypto/rand"
+
+	"github.com/upgaming/roaster/internal/event"
 )
 
 // Request is what a stand sends. It crosses the network to the roast service,
@@ -18,6 +20,12 @@ type Request struct {
 	// in UTC only, and the people at a stand nearly always live on its clock,
 	// so this is the best guess at what "after midnight" means for them.
 	Offset int `json:"offset,omitempty"`
+
+	// Scenario and Answers are the questions pack's in place of an account:
+	// the stand sends the scenario it asked, because the event file that
+	// defines it lives on the stand.
+	Scenario *event.Scenario `json:"scenario,omitempty"`
+	Answers  []int           `json:"answers,omitempty"`
 }
 
 // Phase names the stages the kiosk shows while it waits.

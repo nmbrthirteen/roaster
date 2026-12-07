@@ -42,6 +42,9 @@ type Event struct {
 	Packs   []string `json:"packs"`
 	Receipt Receipt  `json:"receipt"`
 	Kiosk   Kiosk    `json:"kiosk"`
+
+	// Scenarios are the question sets a stand on the questions pack can run.
+	Scenarios []Scenario `json:"scenarios,omitempty"`
 }
 
 // Normalise fills anything an event is missing. An event assembled from a form
@@ -77,6 +80,9 @@ func (e *Event) Normalise() {
 	}
 	if e.Kiosk.Surface == "" {
 		e.Kiosk.Surface = "#070707"
+	}
+	for i := range e.Scenarios {
+		e.Scenarios[i].Normalise()
 	}
 }
 
@@ -152,12 +158,27 @@ func (s *Set) read(fsys fs.FS, dir string) error {
 			ev.Code = strings.TrimSuffix(e.Name(), ".json")
 		}
 		ev.Normalise()
+		ev.Scenarios = s.runnable(e.Name(), ev.Scenarios)
 		if _, seen := s.byCode[ev.Code]; !seen {
 			s.order = append(s.order, ev.Code)
 		}
 		s.byCode[ev.Code] = ev // a file on disk overrides the embedded default
 	}
 	return nil
+}
+
+// runnable keeps the scenarios that pass Check. A broken scenario is named in
+// Skipped and the rest of the event still loads.
+func (s *Set) runnable(file string, scs []Scenario) []Scenario {
+	var out []Scenario
+	for _, sc := range scs {
+		if err := sc.Check(); err != nil {
+			s.Skipped = append(s.Skipped, fmt.Sprintf("%s: %v", file, err))
+			continue
+		}
+		out = append(out, sc)
+	}
+	return out
 }
 
 func (s *Set) Get(code string) (Event, bool) { ev, ok := s.byCode[code]; return ev, ok }

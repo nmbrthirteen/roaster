@@ -145,7 +145,9 @@ func (s *service) roast(w http.ResponseWriter, r *http.Request) {
 	}
 
 	var req roast.Request
-	r.Body = http.MaxBytesReader(w, r.Body, 4<<10)
+	// A questions roast carries its scenario: up to 12 questions of 6 options,
+	// in Georgian at three bytes a letter.
+	r.Body = http.MaxBytesReader(w, r.Body, 128<<10)
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil || strings.TrimSpace(req.Handle) == "" {
 		http.Error(w, "send a JSON body with a handle", http.StatusBadRequest)
 		return

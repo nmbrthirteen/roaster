@@ -18,14 +18,16 @@ type Config struct {
 	// anything reachable there can drive the printer. Widen it only for a
 	// deliberately hosted setup.
 	Addr      string `json:"addr"`
-	Terminal  string `json:"terminal"`          // printed on every receipt, one per stand
-	Pack      string `json:"pack,omitempty"`    // the social this stand roasts; empty is GitHub
-	Printer   string `json:"printer"`           // tcp:host:9100, lp:queue or file:path
-	Columns   int    `json:"columns,omitempty"` // characters per line; empty is 48
-	Text      string `json:"text,omitempty"`    // "font" lets the printer draw letters; empty draws them as an image
-	Event     string `json:"event"`             // event code the kiosk opens on
-	EventsDir string `json:"eventsDir"`         // event files that override the built-in ones
-	KioskURL  string `json:"kioskUrl"`          // what the kiosk launcher opens
+	Terminal  string `json:"terminal"`           // printed on every receipt, one per stand
+	Pack      string `json:"pack,omitempty"`     // the social this stand roasts; empty is GitHub
+	Scenario  string `json:"scenario,omitempty"` // the event scenario the questions pack asks; empty is the first
+	Snow      string `json:"snow,omitempty"`     // "off" stops the snow; empty snows in season, as lifeat does
+	Printer   string `json:"printer"`            // tcp:host:9100, lp:queue or file:path
+	Columns   int    `json:"columns,omitempty"`  // characters per line; empty is 48
+	Text      string `json:"text,omitempty"`     // "font" lets the printer draw letters; empty draws them as an image
+	Event     string `json:"event"`              // event code the kiosk opens on
+	EventsDir string `json:"eventsDir"`          // event files that override the built-in ones
+	KioskURL  string `json:"kioskUrl"`           // what the kiosk launcher opens
 
 	// Provider is "demo" for a rehearsal with no credentials, or "remote" to
 	// call a service that holds them.

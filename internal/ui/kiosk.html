@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="{{.Lang}}">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
@@ -17,6 +17,13 @@
   @font-face { font-family: Sora; src: url(/fonts/sora-600.woff2) format("woff2"); font-weight: 600; font-display: swap; }
   @font-face { font-family: "Anonymous Pro"; src: url(/fonts/anonymous-pro-400.woff2) format("woff2"); font-weight: 400; font-display: swap; }
   @font-face { font-family: "Anonymous Pro"; src: url(/fonts/anonymous-pro-700.woff2) format("woff2"); font-weight: 700; font-display: swap; }
+  /* Georgian, from lifeat. FiraGO sits after each Latin face, so it only
+     draws what that face has no glyph for. MS Block is held to Georgian
+     letters, so the display stack keeps Integral's Latin. */
+  @font-face { font-family: "MS Block"; src: url(/fonts/msblock.woff) format("woff"); font-display: swap; unicode-range: U+10D0-10FF; }
+  @font-face { font-family: FiraGO; src: url(/fonts/firago-400.woff2) format("woff2"); font-weight: 400; font-display: swap; }
+  @font-face { font-family: FiraGO; src: url(/fonts/firago-500.woff2) format("woff2"); font-weight: 500 600; font-display: swap; }
+  @font-face { font-family: FiraGO; src: url(/fonts/firago-700.woff2) format("woff2"); font-weight: 700 900; font-display: swap; }
 
   :root {
     /* Straight from the lifeat palette. */
@@ -31,21 +38,29 @@
     --secondary: #6662ff;
     --danger: #ff6b6b;
 
-    --display: Integral, system-ui, sans-serif;
-    --sans: Roboto, system-ui, sans-serif;
-    --sora: Sora, system-ui, sans-serif;
-    --mono: "Anonymous Pro", Consolas, Monaco, ui-monospace, monospace;
+    --display: Integral, "MS Block", FiraGO, system-ui, sans-serif;
+    --sans: Roboto, FiraGO, system-ui, sans-serif;
+    --sora: Sora, FiraGO, system-ui, sans-serif;
+    --mono: "Anonymous Pro", FiraGO, Consolas, Monaco, ui-monospace, monospace;
 
     /* lifeat's entrance curve. */
     --ease: cubic-bezier(.45, 0, .15, 1);
+
+    /* One layout pixel. The stand is drawn for 1920 by 1080, or 1080 by 1920
+       standing up, and every other screen gets the same picture, scaled. */
+    --u: min(100vw / 1920, 100vh / 1080);
   }
+  @media (orientation: portrait) { :root { --u: min(100vw / 1080, 100vh / 1920); } }
+  /* A Georgian page sets its mono in FiraGO, as lifeat does. Georgian letters
+     between Anonymous Pro's fixed-width spaces read as separate words. */
+  :root:lang(ka) { --mono: FiraGO, "Anonymous Pro", Consolas, monospace; }
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   /* Scrolling is allowed, pinching is not: a zoomed stand has no way back. */
   html, body { height: 100%; margin: 0; overscroll-behavior: none; touch-action: pan-x pan-y; }
   body {
     background: var(--black); color: var(--white); font-family: var(--sans);
     display: grid; place-items: center; overflow: hidden;
-    padding: clamp(20px, 3vw, 40px);
+    padding: calc(40 * var(--u));
   }
 
   /* GridLines: four horizontal rules at quarters, six vertical at fifths. */
@@ -58,7 +73,14 @@
     background-position: 0 0, 0 0;
   }
 
-  .screen { display: none; position: relative; z-index: 1; width: min(100%, 1000px); text-align: center; }
+  /* Under the screens and over the grid, so a card, a line of text or the QR
+     code always covers the snow rather than the other way round. */
+  #snow, #drifts { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 0; }
+  /* Drifts sit on top edges, so they paint over the screens and under the
+     hidden menu and the keyboard. */
+  #drifts { z-index: 3; }
+
+  .screen { display: none; position: relative; z-index: 1; width: min(100%, calc(1000 * var(--u))); text-align: center; }
   .screen[data-active] { display: block; }
   .screen[data-active] > * { animation: fade-up .85s var(--ease) both; }
   .screen[data-active] > *:nth-child(2) { animation-delay: .08s; }
@@ -71,34 +93,34 @@
   }
   #audit[data-active] > * { animation: none; }
   @keyframes fade-in { from { opacity: 0; } }
-  @keyframes fade-up { from { opacity: 0; transform: translateY(20px); } }
+  @keyframes fade-up { from { opacity: 0; transform: translateY(calc(20 * var(--u))); } }
 
   .mark {
-    display: block; width: 84px; height: 96px; fill: var(--primary);
-    margin: 0 auto clamp(26px, 4.6vh, 48px);
+    display: block; width: calc(84 * var(--u)); height: calc(96 * var(--u)); fill: var(--primary);
+    margin: 0 auto calc(48 * var(--u));
   }
 
   /* Integral CF, uppercase, 120% leading. */
   h1 {
     font-family: var(--display); font-weight: 900;
-    font-size: clamp(40px, 7vw, 84px); line-height: 1.1; letter-spacing: 0;
+    font-size: calc(84 * var(--u)); line-height: 1.1; letter-spacing: 0;
     margin: 0; text-wrap: balance;
   }
   .lede {
-    font-family: var(--sora); font-size: clamp(20px, 2.8vw, 30px); line-height: 1.45;
-    color: var(--white); max-width: 36ch; margin: 22px auto 0; text-wrap: balance;
+    font-family: var(--sora); font-size: calc(30 * var(--u)); line-height: 1.45;
+    color: var(--white); max-width: 36ch; margin: calc(22 * var(--u)) auto 0; text-wrap: balance;
   }
   .lede .sentence { display: block; }
   .entry-note {
-    margin: 18px auto 0; font-family: var(--sora); font-size: clamp(16px, 2vw, 22px);
+    margin: calc(18 * var(--u)) auto 0; font-family: var(--sora); font-size: calc(22 * var(--u));
     line-height: 1.4; color: var(--muted); text-wrap: pretty;
   }
 
-  form { display: flex; gap: 16px; align-items: stretch; margin-top: clamp(40px, 7vh, 72px); }
+  form { display: flex; gap: calc(16 * var(--u)); align-items: stretch; margin-top: calc(72 * var(--u)); }
   input {
-    flex: 1; min-width: 0; min-height: 104px; font-family: var(--mono); font-size: clamp(30px, 4.6vw, 46px);
+    flex: 1; min-width: 0; min-height: calc(104 * var(--u)); font-family: var(--mono); font-size: calc(46 * var(--u));
     color: var(--white); background: var(--elevated); border: 1px solid var(--border);
-    border-radius: 999px; padding: clamp(24px, 3.6vh, 34px) 40px; text-align: center;
+    border-radius: calc(999 * var(--u)); padding: calc(34 * var(--u)) calc(40 * var(--u)); text-align: center;
   }
   input::placeholder { color: var(--subtle); }
   input:focus { outline: none; border-color: var(--primary); }
@@ -119,42 +141,42 @@
   .kb {
     position: fixed; left: 0; right: 0; bottom: 0; z-index: 60;
     background: var(--surface); border-top: 1px solid var(--border);
-    padding: clamp(16px, 2.4vh, 28px) clamp(12px, 3vw, 40px) clamp(20px, 3vh, 36px);
+    padding: calc(26 * var(--u)) calc(40 * var(--u)) calc(32 * var(--u));
     transform: translateY(100%); visibility: hidden;
     transition: transform .2s cubic-bezier(.25, 1, .5, 1), visibility 0s linear .2s;
   }
   .kb[data-open] { transform: none; visibility: visible; transition: transform .2s cubic-bezier(.25, 1, .5, 1); }
-  .kb-inner { max-width: 1000px; margin: 0 auto; display: flex; flex-direction: column; gap: clamp(8px, 1vh, 12px); }
-  .kb-row { display: grid; grid-template-columns: repeat(23, 1fr); gap: clamp(6px, .9vw, 10px); }
-  .kb-row.digits { grid-template-columns: repeat(11, 1fr); margin-bottom: clamp(10px, 1.6vh, 18px); }
+  .kb-inner { max-width: calc(1000 * var(--u)); margin: 0 auto; display: flex; flex-direction: column; gap: calc(11 * var(--u)); }
+  .kb-row { display: grid; grid-template-columns: repeat(23, 1fr); gap: calc(10 * var(--u)); }
+  .kb-row.digits { grid-template-columns: repeat(11, 1fr); margin-bottom: calc(17 * var(--u)); }
   .kb button {
-    grid-column: span 2; min-height: clamp(64px, 7vh, 88px); padding: 0; border-radius: 12px;
-    font-family: var(--mono); font-size: clamp(22px, 3.2vw, 34px); font-weight: 400; font-style: normal;
+    grid-column: span 2; min-height: calc(76 * var(--u)); padding: 0; border-radius: calc(12 * var(--u));
+    font-family: var(--mono); font-size: calc(34 * var(--u)); font-weight: 400; font-style: normal;
     background: var(--elevated); color: var(--white); border: 1px solid var(--border);
     touch-action: manipulation; user-select: none; -webkit-user-select: none;
     transition: transform .08s ease-out, background-color .08s ease-out;
   }
-  .kb .digits button { grid-column: auto; min-height: clamp(52px, 5.6vh, 68px); font-size: clamp(20px, 2.6vw, 28px); background: var(--black); color: var(--muted); }
+  .kb .digits button { grid-column: auto; min-height: calc(60 * var(--u)); font-size: calc(28 * var(--u)); background: var(--black); color: var(--muted); }
   .kb button:active:not(:disabled) { transform: scale(.96); background: var(--border); opacity: 1; }
   .kb .erase { grid-column: span 3; display: grid; place-items: center; color: var(--muted); }
-  .kb .erase svg { width: 34px; height: 34px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linejoin: round; stroke-linecap: round; }
+  .kb .erase svg { width: calc(34 * var(--u)); height: calc(34 * var(--u)); fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linejoin: round; stroke-linecap: round; }
   .kb button:disabled { background: var(--elevated); color: var(--subtle); opacity: .45; }
   .kb .digits button:disabled { background: var(--black); }
   .kb .shift { display: grid; place-items: center; color: var(--muted); }
-  .kb .shift svg { width: 30px; height: 30px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linejoin: round; }
+  .kb .shift svg { width: calc(30 * var(--u)); height: calc(30 * var(--u)); fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linejoin: round; }
   .kb .shift.on { background: var(--white); color: var(--black); border-color: var(--white); }
-  .kb .enter { background: var(--primary); color: var(--black); border-color: var(--primary); font-size: clamp(20px, 2.6vw, 28px); font-weight: 700; }
+  .kb .enter { background: var(--primary); color: var(--black); border-color: var(--primary); font-size: calc(28 * var(--u)); font-weight: 700; }
   .kb .enter:disabled { background: var(--elevated); color: var(--subtle); border-color: var(--border); }
   .kb .enter:active:not(:disabled) { background: var(--primary); }
   .kb .offset-1 { grid-column: 2 / span 2; }
   #entry { transition: transform .2s cubic-bezier(.25, 1, .5, 1); }
   @media (prefers-reduced-motion: reduce) { .kb, .kb[data-open], #entry { transition: none; } }
 
-  #go { min-width: 120px; font-size: clamp(34px, 5vw, 50px); font-style: normal; border-radius: 999px; padding: 0 clamp(30px, 4vw, 44px); }
-  .wide { width: 100%; min-height: 96px; font-size: clamp(26px, 3.6vw, 36px); border-radius: 999px; padding: clamp(24px, 3.6vh, 34px); }
+  #go { min-width: calc(120 * var(--u)); font-size: calc(50 * var(--u)); font-style: normal; border-radius: calc(999 * var(--u)); padding: 0 calc(44 * var(--u)); }
+  .wide { width: 100%; min-height: calc(96 * var(--u)); font-size: calc(36 * var(--u)); border-radius: calc(999 * var(--u)); padding: calc(34 * var(--u)); }
   .quiet {
     background: transparent; color: var(--muted); border: 1px solid var(--border);
-    font-style: normal; margin-top: 16px;
+    font-style: normal; margin-top: calc(16 * var(--u));
   }
   .quiet:hover:not(:disabled) { background: transparent; color: var(--white); border-color: var(--border); }
 
@@ -162,33 +184,33 @@
   /* What the audit is doing and how far along it is, readable from a step
      back: the terminal below is the detail, this is the plot. */
   .audit-head {
-    flex: none; padding: clamp(28px, 4vh, 56px) clamp(20px, 3.5vw, 48px) clamp(16px, 2vh, 24px);
+    flex: none; padding: calc(43 * var(--u)) calc(48 * var(--u)) calc(22 * var(--u));
     border-bottom: 1px solid var(--border);
   }
   .audit-title {
     margin: 0; font-family: var(--sora); font-weight: 600; line-height: 1.15;
-    font-size: clamp(32px, 5vw, 56px); color: var(--white); overflow-wrap: anywhere;
+    font-size: calc(56 * var(--u)); color: var(--white); overflow-wrap: anywhere;
   }
   .audit-title span { color: var(--primary); }
   /* Fixed segments, one per step of the pack, and one line of text: nothing changes size as the
      audit moves on, so nothing on screen jumps. */
   .progress {
-    display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 6px;
-    margin-top: clamp(18px, 2.4vh, 28px);
+    display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: calc(6 * var(--u));
+    margin-top: calc(26 * var(--u));
   }
-  .progress span { height: 8px; background: var(--border); transition: background-color .2s ease-out; }
+  .progress span { height: calc(8 * var(--u)); background: var(--border); transition: background-color .2s ease-out; }
   .progress span[data-state="done"] { background: var(--primary); }
   .progress span[data-state="active"] { background: var(--white); }
   .progress-text {
-    margin: 12px 0 0; font-family: var(--mono); font-size: clamp(18px, 2.2vw, 24px);
+    margin: calc(12 * var(--u)) 0 0; font-family: var(--mono); font-size: calc(24 * var(--u));
     color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
   }
 
   .term {
     flex: 1; min-height: 0; overflow: hidden;
     display: flex; flex-direction: column; justify-content: flex-start;
-    padding: clamp(20px, 2.6vh, 36px) clamp(20px, 3.5vw, 48px) 14px;
-    font-family: var(--mono); font-size: clamp(18px, 2.6vw, 28px); line-height: 1.55;
+    padding: calc(28 * var(--u)) calc(48 * var(--u)) calc(14 * var(--u));
+    font-family: var(--mono); font-size: calc(28 * var(--u)); line-height: 1.55;
   }
   .term div { animation: appear .35s var(--ease) both; white-space: pre-wrap; overflow-wrap: anywhere; }
   .term .cmd:not(:first-child) { margin-top: .7em; }
@@ -227,93 +249,93 @@
   #audit:not([data-view="feed"]) .stream { display: none; }
   .stream {
     flex: 1; min-height: 0; overflow: hidden;
-    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: clamp(24px, 3.4vh, 44px);
-    width: min(100% - 2 * clamp(20px, 3.5vw, 48px), 820px); margin: 0 auto; padding: clamp(20px, 3vh, 40px) 0;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: calc(37 * var(--u));
+    width: min(100% - 2 * calc(48 * var(--u)), calc(820 * var(--u))); margin: 0 auto; padding: calc(32 * var(--u)) 0;
     font-family: var(--sans); color: var(--white);
   }
-  .hero { display: flex; flex-direction: column; align-items: center; gap: 18px; text-align: center; }
-  .avatar { position: relative; width: clamp(150px, 18vh, 200px); aspect-ratio: 1; display: grid; place-items: center; }
+  .hero { display: flex; flex-direction: column; align-items: center; gap: calc(18 * var(--u)); text-align: center; }
+  .avatar { position: relative; width: calc(194 * var(--u)); aspect-ratio: 1; display: grid; place-items: center; }
   .avatar svg { position: absolute; inset: 0; width: 100%; height: 100%; transform: rotate(-90deg); }
   .avatar circle { fill: none; stroke-width: 4; }
   .avatar .ring-track { stroke: var(--border); }
   .avatar .ring { stroke: var(--primary); stroke-linecap: round; stroke-dasharray: 289; stroke-dashoffset: 289; transition: stroke-dashoffset .6s cubic-bezier(.25, 1, .5, 1); }
   .avatar .initials {
     width: 82%; aspect-ratio: 1; border-radius: 50%; display: grid; place-items: center;
-    background: var(--elevated); color: var(--white); font-family: var(--sora); font-weight: 600; font-size: clamp(44px, 5.4vh, 60px);
+    background: var(--elevated); color: var(--white); font-family: var(--sora); font-weight: 600; font-size: calc(58 * var(--u));
     outline: 1px solid rgba(255, 255, 255, .1); outline-offset: -1px;
   }
-  .hero .who-name { margin: 0; font-family: var(--sora); font-weight: 600; font-size: clamp(30px, 3.8vw, 44px); line-height: 1.15; }
+  .hero .who-name { margin: 0; font-family: var(--sora); font-weight: 600; font-size: calc(44 * var(--u)); line-height: 1.15; }
   .hero .who-line {
-    margin: 0; max-width: 36ch; font-size: clamp(18px, 2vw, 22px); line-height: 1.4; color: var(--muted); text-wrap: balance;
+    margin: 0; max-width: 36ch; font-size: calc(22 * var(--u)); line-height: 1.4; color: var(--muted); text-wrap: balance;
     display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
   }
-  .hero .who-place { margin: 0; font-size: clamp(16px, 1.7vw, 19px); color: var(--subtle); }
+  .hero .who-place { margin: 0; font-size: calc(19 * var(--u)); color: var(--subtle); }
 
   .spot {
-    width: 100%; min-height: clamp(300px, 30vh, 400px); padding: clamp(26px, 3.4vh, 40px) clamp(24px, 3.4vw, 40px);
+    width: 100%; min-height: calc(324 * var(--u)); padding: calc(37 * var(--u)) calc(40 * var(--u));
     display: flex; flex-direction: column;
-    background: var(--surface); border: 1px solid var(--border); border-radius: 20px;
+    background: var(--surface); border: 1px solid var(--border); border-radius: calc(20 * var(--u));
   }
-  .spot > .pane { flex: 1; display: flex; flex-direction: column; gap: 18px; animation: post-in .28s cubic-bezier(.25, 1, .5, 1) both; }
-  @keyframes post-in { from { opacity: 0; transform: translateY(10px); } }
-  .pane-title { margin: 0; font-family: var(--sora); font-weight: 600; font-size: clamp(18px, 2vw, 22px); color: var(--muted); }
-  .pane .remark { margin: auto 0 0; font-family: var(--mono); font-size: clamp(18px, 2vw, 22px); color: var(--primary); }
+  .spot > .pane { flex: 1; display: flex; flex-direction: column; gap: calc(18 * var(--u)); animation: post-in .28s cubic-bezier(.25, 1, .5, 1) both; }
+  @keyframes post-in { from { opacity: 0; transform: translateY(calc(10 * var(--u))); } }
+  .pane-title { margin: 0; font-family: var(--sora); font-weight: 600; font-size: calc(22 * var(--u)); color: var(--muted); }
+  .pane .remark { margin: auto 0 0; font-family: var(--mono); font-size: calc(22 * var(--u)); color: var(--primary); }
 
-  .skeleton { display: grid; gap: 14px; }
-  .skeleton i { display: block; height: 18px; border-radius: 999px; background: var(--elevated); animation: pulse 1.4s ease-in-out infinite; }
-  .skeleton i:nth-child(1) { width: 38%; height: 22px; }
+  .skeleton { display: grid; gap: calc(14 * var(--u)); }
+  .skeleton i { display: block; height: calc(18 * var(--u)); border-radius: calc(999 * var(--u)); background: var(--elevated); animation: pulse 1.4s ease-in-out infinite; }
+  .skeleton i:nth-child(1) { width: 38%; height: calc(22 * var(--u)); }
   .skeleton i:nth-child(2) { width: 92%; animation-delay: .12s; }
   .skeleton i:nth-child(3) { width: 78%; animation-delay: .24s; }
   .skeleton i:nth-child(4) { width: 64%; animation-delay: .36s; }
   @keyframes pulse { 50% { opacity: .45; } }
 
-  .quote { margin: 0; font-family: var(--sora); font-size: clamp(22px, 2.6vw, 30px); line-height: 1.5; color: var(--white); text-wrap: pretty; }
-  .quote mark { background: rgba(15, 255, 80, .14); color: var(--primary); border-radius: 6px; padding: 0 .2em; }
-  .big { display: flex; align-items: baseline; gap: 16px; flex-wrap: wrap; }
-  .big b { font-family: var(--mono); font-weight: 700; font-size: clamp(88px, 11vh, 140px); line-height: 1; color: var(--primary); font-variant-numeric: tabular-nums; }
-  .big span { font-family: var(--sora); font-size: clamp(22px, 2.6vw, 30px); color: var(--white); }
-  .chips { display: flex; flex-wrap: wrap; gap: 10px; }
-  .chip { padding: 8px 18px; border-radius: 999px; border: 1px solid var(--border); background: var(--elevated); color: var(--white); font-size: clamp(16px, 1.8vw, 20px); animation: appear .3s ease-out both; }
+  .quote { margin: 0; font-family: var(--sora); font-size: calc(30 * var(--u)); line-height: 1.5; color: var(--white); text-wrap: pretty; }
+  .quote mark { background: rgba(15, 255, 80, .14); color: var(--primary); border-radius: calc(6 * var(--u)); padding: 0 .2em; }
+  .big { display: flex; align-items: baseline; gap: calc(16 * var(--u)); flex-wrap: wrap; }
+  .big b { font-family: var(--mono); font-weight: 700; font-size: calc(119 * var(--u)); line-height: 1; color: var(--primary); font-variant-numeric: tabular-nums; }
+  .big span { font-family: var(--sora); font-size: calc(30 * var(--u)); color: var(--white); }
+  .chips { display: flex; flex-wrap: wrap; gap: calc(10 * var(--u)); }
+  .chip { padding: calc(8 * var(--u)) calc(18 * var(--u)); border-radius: calc(999 * var(--u)); border: 1px solid var(--border); background: var(--elevated); color: var(--white); font-size: calc(20 * var(--u)); animation: appear .3s ease-out both; }
   .chip.unproven { background: transparent; border-style: dashed; color: var(--subtle); }
 
-  .timeline { position: relative; flex: 1; min-height: 220px; margin: 8px 12px 0; }
-  .timeline::before { content: ""; position: absolute; left: 0; right: 0; top: 50%; height: 2px; background: var(--border); }
+  .timeline { position: relative; flex: 1; min-height: calc(220 * var(--u)); margin: calc(8 * var(--u)) calc(12 * var(--u)) 0; }
+  .timeline::before { content: ""; position: absolute; left: 0; right: 0; top: 50%; height: calc(2 * var(--u)); background: var(--border); }
   .timeline .stop { position: absolute; top: 50%; width: 0; animation: appear .3s ease-out both; }
-  .timeline .stop::before { content: ""; position: absolute; left: -9px; top: -9px; width: 18px; height: 18px; border-radius: 50%; background: var(--primary); box-shadow: 0 0 0 5px var(--surface); }
+  .timeline .stop::before { content: ""; position: absolute; left: calc(-9 * var(--u)); top: calc(-9 * var(--u)); width: calc(18 * var(--u)); height: calc(18 * var(--u)); border-radius: 50%; background: var(--primary); box-shadow: 0 0 0 calc(5 * var(--u)) var(--surface); }
   .timeline .stop span {
-    position: absolute; left: 0; transform: translateX(-50%); width: max-content; max-width: 180px; text-align: center;
-    font-size: clamp(15px, 1.6vw, 18px); line-height: 1.3; color: var(--muted);
+    position: absolute; left: 0; transform: translateX(-50%); width: max-content; max-width: calc(180 * var(--u)); text-align: center;
+    font-size: calc(18 * var(--u)); line-height: 1.3; color: var(--muted);
   }
   .timeline .stop b { display: block; color: var(--white); font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .timeline .stop.now::before { background: var(--surface); border: 2px solid var(--subtle); }
-  .timeline .stop.up span { bottom: 22px; }
-  .timeline .stop.down span { top: 22px; }
+  .timeline .stop.now::before { background: var(--surface); border: calc(2 * var(--u)) solid var(--subtle); }
+  .timeline .stop.up span { bottom: calc(22 * var(--u)); }
+  .timeline .stop.down span { top: calc(22 * var(--u)); }
   .timeline .stop:first-child span { transform: none; text-align: left; }
   .timeline .stop:last-child span { transform: translateX(-100%); text-align: right; }
 
-  .stats { display: grid; gap: 16px; }
-  .stat { display: grid; grid-template-columns: 1fr auto; gap: 8px 16px; align-items: baseline; animation: appear .3s ease-out both; }
-  .stat span { font-size: clamp(17px, 1.9vw, 21px); color: var(--muted); }
-  .stat b { font-family: var(--mono); font-weight: 700; font-size: clamp(20px, 2.2vw, 26px); color: var(--white); font-variant-numeric: tabular-nums; }
-  .stat b i { font-style: normal; font-weight: 400; color: var(--primary); margin-left: 10px; }
-  .stat .track { grid-column: 1 / -1; height: 10px; border-radius: 999px; background: var(--border); overflow: hidden; }
+  .stats { display: grid; gap: calc(16 * var(--u)); }
+  .stat { display: grid; grid-template-columns: 1fr auto; gap: calc(8 * var(--u)) calc(16 * var(--u)); align-items: baseline; animation: appear .3s ease-out both; }
+  .stat span { font-size: calc(21 * var(--u)); color: var(--muted); }
+  .stat b { font-family: var(--mono); font-weight: 700; font-size: calc(26 * var(--u)); color: var(--white); font-variant-numeric: tabular-nums; }
+  .stat b i { font-style: normal; font-weight: 400; color: var(--primary); margin-left: calc(10 * var(--u)); }
+  .stat .track { grid-column: 1 / -1; height: calc(10 * var(--u)); border-radius: calc(999 * var(--u)); background: var(--border); overflow: hidden; }
   .stat .track i { display: block; height: 100%; border-radius: inherit; background: var(--primary); transform-origin: left; transform: scaleX(0); transition: transform .6s cubic-bezier(.25, 1, .5, 1); }
 
-  .byline { display: flex; align-items: center; gap: 16px; }
-  .byline .mark-face { width: 64px; height: 64px; border-radius: 50%; display: grid; place-items: center; background: var(--elevated); }
-  .byline .mark-face svg { width: 30px; height: 34px; fill: var(--primary); }
+  .byline { display: flex; align-items: center; gap: calc(16 * var(--u)); }
+  .byline .mark-face { width: calc(64 * var(--u)); height: calc(64 * var(--u)); border-radius: 50%; display: grid; place-items: center; background: var(--elevated); }
+  .byline .mark-face svg { width: calc(30 * var(--u)); height: calc(34 * var(--u)); fill: var(--primary); }
   .byline p { margin: 0; }
-  .byline .by { font-family: var(--sora); font-weight: 600; font-size: clamp(20px, 2.2vw, 24px); }
-  .byline .role { font-size: clamp(15px, 1.6vw, 18px); color: var(--subtle); }
-  .said-text { margin: 0; font-family: var(--sora); font-size: clamp(24px, 3vw, 34px); line-height: 1.4; color: var(--white); min-height: 2.8em; }
-  .post-actions { display: flex; gap: clamp(20px, 3vw, 40px); margin-top: auto; padding-top: 16px; border-top: 1px solid var(--border); font-size: clamp(15px, 1.6vw, 18px); color: var(--subtle); }
+  .byline .by { font-family: var(--sora); font-weight: 600; font-size: calc(24 * var(--u)); }
+  .byline .role { font-size: calc(18 * var(--u)); color: var(--subtle); }
+  .said-text { margin: 0; font-family: var(--sora); font-size: calc(34 * var(--u)); line-height: 1.4; color: var(--white); min-height: 2.8em; }
+  .post-actions { display: flex; gap: calc(40 * var(--u)); margin-top: auto; padding-top: calc(16 * var(--u)); border-top: 1px solid var(--border); font-size: calc(18 * var(--u)); color: var(--subtle); }
 
   .news {
-    display: flex; align-items: center; gap: 14px; max-width: 100%; min-height: 56px; padding: 12px 24px;
-    border-radius: 999px; background: var(--elevated); border: 1px solid var(--border);
-    font-size: clamp(17px, 1.9vw, 21px); color: var(--muted);
+    display: flex; align-items: center; gap: calc(14 * var(--u)); max-width: 100%; min-height: calc(56 * var(--u)); padding: calc(12 * var(--u)) calc(24 * var(--u));
+    border-radius: calc(999 * var(--u)); background: var(--elevated); border: 1px solid var(--border);
+    font-size: calc(21 * var(--u)); color: var(--muted);
   }
-  .news::before { content: ""; flex: none; width: 10px; height: 10px; border-radius: 50%; background: var(--primary); animation: pulse 1.4s ease-in-out infinite; }
+  .news::before { content: ""; flex: none; width: calc(10 * var(--u)); height: calc(10 * var(--u)); border-radius: 50%; background: var(--primary); animation: pulse 1.4s ease-in-out infinite; }
   .news.bad::before { background: var(--danger); animation: none; }
   .news span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; animation: appear .3s ease-out both; }
   .news b { color: var(--white); font-weight: 500; }
@@ -323,51 +345,51 @@
   /* A tmux status line, which is what makes a developer read this as real. */
   .tmux {
     display: flex; align-items: center; gap: 1.5ch; flex: none;
-    font-family: var(--mono); font-size: clamp(18px, 1.8vw, 24px);
+    font-family: var(--mono); font-size: calc(24 * var(--u));
     background: var(--primary); color: var(--black); padding-left: 1ch;
   }
   .tmux .right { margin-left: auto; display: flex; gap: 2ch; }
   .tmux button {
     font-family: var(--mono); font-style: normal; font-weight: 400; font-size: inherit;
-    min-height: 72px; background: var(--black); color: var(--primary); padding: 0 4ch;
+    min-height: calc(72 * var(--u)); background: var(--black); color: var(--primary); padding: 0 4ch;
   }
   .tmux button:hover:not(:disabled) { background: var(--elevated); }
 
   .caret { color: var(--primary); }
 
-  .verdict { font-family: var(--sora); font-size: clamp(22px, min(3.6vw, 4.2vh), 38px); line-height: 1.4; margin: 0; }
+  .verdict { font-family: var(--sora); font-size: calc(38 * var(--u)); line-height: 1.4; margin: 0; }
 
-  .result-handle { font-family: var(--mono); font-size: clamp(20px, 2.6vw, 28px); color: var(--muted); margin: 0; }
-  .score { margin: clamp(18px, 2.4vh, 28px) 0 0; font-family: var(--mono); font-weight: 700; line-height: 1; }
-  .score .num { color: var(--primary); font-size: clamp(110px, min(24vw, 22vh), 260px); letter-spacing: -.04em; }
-  .score .of { color: var(--subtle); font-size: clamp(32px, 5vw, 56px); font-weight: 400; margin-left: .15em; }
-  .score-scale { width: min(100%, 560px); margin: clamp(20px, 3vh, 34px) auto 0; }
-  .score-track { position: relative; height: 8px; border-radius: 999px; background: linear-gradient(to right, var(--subtle) 0 var(--score), var(--primary) var(--score) 100%); }
-  .score-marker { position: absolute; top: -10px; left: var(--score); width: 4px; height: 28px; border-radius: 999px; background: var(--white); box-shadow: 0 0 0 2px var(--black); transform: translateX(-50%); }
-  .score-labels { display: flex; justify-content: space-between; margin-top: 12px; font-family: var(--mono); font-size: clamp(14px, 1.5vw, 18px); color: var(--muted); }
-  .archetype { margin: clamp(6px, 1vh, 12px) 0 0; font-family: var(--sora); font-size: clamp(22px, 3vw, 32px); font-weight: 700; color: var(--white); }
+  .result-handle { font-family: var(--mono); font-size: calc(28 * var(--u)); color: var(--muted); margin: 0; }
+  .score { margin: calc(28 * var(--u)) 0 0; font-family: var(--mono); font-weight: 700; line-height: 1; }
+  .score .num { color: var(--primary); font-size: calc(238 * var(--u)); letter-spacing: -.04em; }
+  .score .of { color: var(--subtle); font-size: calc(56 * var(--u)); font-weight: 400; margin-left: .15em; }
+  .score-scale { width: min(100%, calc(560 * var(--u))); margin: calc(34 * var(--u)) auto 0; }
+  .score-track { position: relative; height: calc(8 * var(--u)); border-radius: calc(999 * var(--u)); background: linear-gradient(to right, var(--subtle) 0 var(--score), var(--primary) var(--score) 100%); }
+  .score-marker { position: absolute; top: calc(-10 * var(--u)); left: var(--score); width: calc(4 * var(--u)); height: calc(28 * var(--u)); border-radius: calc(999 * var(--u)); background: var(--white); box-shadow: 0 0 0 calc(2 * var(--u)) var(--black); transform: translateX(-50%); }
+  .score-labels { display: flex; justify-content: space-between; margin-top: calc(12 * var(--u)); font-family: var(--mono); font-size: calc(18 * var(--u)); color: var(--muted); }
+  .archetype { margin: calc(12 * var(--u)) 0 0; font-family: var(--sora); font-size: calc(32 * var(--u)); font-weight: 700; color: var(--white); }
 
   /* The receipt's QR, on screen too, for anyone who would rather keep a link
      than a slip of paper. */
   #result[data-active] {
     display: flex; flex-direction: column; align-items: center;
-    min-height: calc(100dvh - 2 * clamp(20px, 3vw, 40px)); padding-top: clamp(12px, 2vh, 28px);
+    min-height: calc(100dvh - 2 * calc(40 * var(--u))); padding-top: calc(22 * var(--u));
   }
-  #finalVerdict { margin-top: clamp(12px, 3vh, 40px); margin-bottom: clamp(16px, 3.5vh, 48px); }
+  #finalVerdict { margin-top: calc(32 * var(--u)); margin-bottom: calc(38 * var(--u)); }
   @media (max-height: 860px) {
-    #result .note { margin-top: 6px; }
-    #result .countdown { margin-top: 4px; }
+    #result .note { margin-top: calc(6 * var(--u)); }
+    #result .countdown { margin-top: calc(4 * var(--u)); }
     #result .score { margin-top: 0; }
   }
   .take {
-    display: grid; grid-template-columns: auto 1fr; align-items: center; gap: clamp(28px, 4vw, 56px);
-    width: 100%; margin-top: auto; padding: clamp(18px, min(3vw, 3.4vh), 40px);
+    display: grid; grid-template-columns: auto 1fr; align-items: center; gap: calc(56 * var(--u));
+    width: 100%; margin-top: auto; padding: calc(37 * var(--u));
     border: 1px solid var(--border); background: var(--surface); text-align: left;
   }
-  .qr-frame { position: relative; padding: 14px; }
-  .qr-frame img { display: block; width: clamp(170px, min(26vw, 28vh), 320px); height: auto; background: #fff; padding: 12px; }
+  .qr-frame { position: relative; padding: calc(14 * var(--u)); }
+  .qr-frame img { display: block; width: calc(302 * var(--u)); height: auto; background: #fff; padding: calc(12 * var(--u)); }
   .qr-frame i {
-    position: absolute; width: 34px; height: 34px; border: 4px solid var(--primary); opacity: .3;
+    position: absolute; width: calc(34 * var(--u)); height: calc(34 * var(--u)); border: calc(4 * var(--u)) solid var(--primary); opacity: .3;
     animation: qr-corner 2.8s cubic-bezier(0.19, 1, 0.22, 1) infinite;
   }
   .qr-frame i:nth-child(3) { animation-delay: .25s; }
@@ -383,10 +405,10 @@
   .qr-frame i:nth-child(3) { top: 0; right: 0; border-left: 0; border-bottom: 0; transform-origin: top right; }
   .qr-frame i:nth-child(4) { bottom: 0; left: 0; border-right: 0; border-top: 0; transform-origin: bottom left; }
   .qr-frame i:nth-child(5) { bottom: 0; right: 0; border-left: 0; border-top: 0; transform-origin: bottom right; }
-  .take-title { margin: 0; font-family: var(--sora); font-weight: 700; font-size: clamp(28px, min(4vw, 4.6vh), 48px); color: var(--white); }
-  .take-sub { margin: 10px 0 clamp(24px, 3vh, 36px); font-family: var(--sora); font-size: clamp(18px, 2.2vw, 24px); color: var(--muted); }
-  .take-actions { display: flex; gap: 14px; flex-wrap: wrap; }
-  .act { min-height: clamp(60px, 8vh, 76px); padding: 0 clamp(32px, 3.4vw, 48px); font-size: clamp(22px, 2.6vw, 28px); border-radius: 999px; white-space: nowrap; }
+  .take-title { margin: 0; font-family: var(--sora); font-weight: 700; font-size: calc(48 * var(--u)); color: var(--white); }
+  .take-sub { margin: calc(10 * var(--u)) 0 calc(32 * var(--u)); font-family: var(--sora); font-size: calc(24 * var(--u)); color: var(--muted); }
+  .take-actions { display: flex; gap: calc(14 * var(--u)); flex-wrap: wrap; }
+  .act { min-height: calc(76 * var(--u)); padding: 0 calc(48 * var(--u)); font-size: calc(28 * var(--u)); border-radius: calc(999 * var(--u)); white-space: nowrap; }
   .act.primary { background: var(--primary); color: var(--black); }
   .act.ghost { background: transparent; color: var(--muted); border: 1px solid var(--border); }
   .act.ghost:hover:not(:disabled) { color: var(--white); }
@@ -396,15 +418,15 @@
   }
   /* The people a name matched. A face and a headline are how anyone finds
      themselves in a list of strangers with their name. */
-  .pick-title { margin: 0; font-family: var(--sora); font-weight: 600; font-size: clamp(30px, 4.6vw, 52px); line-height: 1.15; text-wrap: balance; }
-  .pick-sub { margin: 14px 0 0; font-family: var(--sora); font-size: clamp(18px, 2.2vw, 24px); color: var(--muted); }
+  .pick-title { margin: 0; font-family: var(--sora); font-weight: 600; font-size: calc(52 * var(--u)); line-height: 1.15; text-wrap: balance; }
+  .pick-sub { margin: calc(14 * var(--u)) 0 0; font-family: var(--sora); font-size: calc(24 * var(--u)); color: var(--muted); }
   .people {
-    display: grid; gap: 14px; width: min(100%, 780px);
-    margin: clamp(28px, 4.6vh, 52px) auto 0; text-align: left;
+    display: grid; gap: calc(14 * var(--u)); width: min(100%, calc(780 * var(--u)));
+    margin: calc(50 * var(--u)) auto 0; text-align: left;
   }
   .person {
-    display: grid; grid-template-columns: auto 1fr; gap: 18px; align-items: center;
-    min-height: 132px; padding: 22px 26px; border-radius: 20px;
+    display: grid; grid-template-columns: auto 1fr; gap: calc(18 * var(--u)); align-items: center;
+    min-height: calc(132 * var(--u)); padding: calc(22 * var(--u)) calc(26 * var(--u)); border-radius: calc(20 * var(--u));
     background: var(--surface); color: var(--white); border: 1px solid var(--border);
     font-family: var(--sans); font-style: normal; font-weight: 400; text-align: left;
     transition: transform .12s ease-out, border-color .2s var(--ease), background-color .2s var(--ease);
@@ -413,24 +435,131 @@
   .person:hover:not(:disabled) { border-color: var(--primary); }
   .person:active:not(:disabled) { transform: scale(.98); opacity: 1; }
   .person .face {
-    width: 84px; height: 84px; border-radius: 50%; overflow: hidden; display: grid; place-items: center;
-    background: var(--elevated); color: var(--muted); font-family: var(--sora); font-weight: 600; font-size: 30px;
+    width: calc(84 * var(--u)); height: calc(84 * var(--u)); border-radius: 50%; overflow: hidden; display: grid; place-items: center;
+    background: var(--elevated); color: var(--muted); font-family: var(--sora); font-weight: 600; font-size: calc(30 * var(--u));
     outline: 1px solid rgba(255, 255, 255, .1); outline-offset: -1px;
   }
   .person .face img { width: 100%; height: 100%; object-fit: cover; display: block; }
   .person .who { min-width: 0; }
-  .person .name { margin: 0; font-family: var(--sora); font-weight: 600; font-size: clamp(20px, 2.2vw, 24px); overflow-wrap: anywhere; }
+  .person .name { margin: 0; font-family: var(--sora); font-weight: 600; font-size: calc(24 * var(--u)); overflow-wrap: anywhere; }
   .person .headline {
-    margin: 6px 0 0; font-size: clamp(15px, 1.6vw, 18px); line-height: 1.35; color: var(--muted);
+    margin: calc(6 * var(--u)) 0 0; font-size: calc(18 * var(--u)); line-height: 1.35; color: var(--muted);
     display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; text-wrap: pretty;
   }
-  .person .place { margin: 6px 0 0; font-size: clamp(14px, 1.4vw, 16px); color: var(--subtle); }
-  .pick-state { margin: clamp(28px, 4.6vh, 52px) 0 0; font-family: var(--mono); font-size: clamp(18px, 2.2vw, 24px); color: var(--muted); min-height: 1.4em; }
-  .pick-actions { display: flex; justify-content: center; margin-top: clamp(24px, 3.6vh, 40px); }
+  .person .place { margin: calc(6 * var(--u)) 0 0; font-size: calc(16 * var(--u)); color: var(--subtle); }
+  .pick-state { margin: calc(50 * var(--u)) 0 0; font-family: var(--mono); font-size: calc(24 * var(--u)); color: var(--muted); min-height: 1.4em; }
+  .pick-actions { display: flex; justify-content: center; margin-top: calc(39 * var(--u)); }
   @media (prefers-reduced-motion: reduce) { .person { transition: none; } }
 
-  .countdown { font-family: var(--mono); font-size: clamp(18px, 2.4vw, 26px); color: var(--muted); margin: 24px 0 0; font-variant-numeric: tabular-nums; }
-  .note { font-family: var(--mono); font-size: clamp(17px, 2vw, 22px); color: var(--subtle); margin: 20px 0 0; min-height: 1.3em; }
+  /* One question at a time, its answers stacked under it as big targets. */
+  .ask-count { margin: 0; font-family: var(--mono); font-size: calc(24 * var(--u)); color: var(--muted); }
+  .ask-progress { width: min(100%, calc(780 * var(--u))); margin: calc(14 * var(--u)) auto 0; }
+  .ask-progress span { height: calc(8 * var(--u)); }
+  .ask-head { margin-top: calc(50 * var(--u)); }
+  .ask-q {
+    margin: 0; font-family: var(--sora); font-weight: 600;
+    font-size: calc(52 * var(--u)); line-height: 1.2; text-wrap: balance;
+  }
+  .options {
+    display: grid; gap: calc(14 * var(--u)); width: min(100%, calc(780 * var(--u)));
+    margin: calc(50 * var(--u)) auto 0; text-align: left;
+  }
+  .option {
+    display: grid; grid-template-columns: auto 1fr; gap: calc(20 * var(--u)); align-items: center;
+    min-height: calc(96 * var(--u)); padding: calc(20 * var(--u)) calc(26 * var(--u)); border-radius: calc(20 * var(--u));
+    background: var(--elevated); color: var(--white); border: 1px solid var(--border);
+    font-family: var(--sans); font-style: normal; font-weight: 400; text-align: left;
+    font-size: calc(26 * var(--u)); line-height: 1.3;
+    touch-action: manipulation; user-select: none; -webkit-user-select: none;
+    transition: transform .12s ease-out, border-color .12s ease-out, background-color .12s ease-out;
+  }
+  .option:hover:not(:disabled) { font-style: normal; border-color: var(--primary); }
+  .option:active:not(:disabled) { transform: scale(.98); opacity: 1; }
+  .option .key {
+    display: grid; place-items: center; width: calc(48 * var(--u)); height: calc(48 * var(--u)); border-radius: 50%;
+    font-family: var(--mono); font-weight: 700; font-size: calc(22 * var(--u)); color: var(--muted);
+    border: 1px solid var(--border);
+  }
+  .option[aria-pressed="true"] { border-color: var(--primary); background: color-mix(in srgb, var(--primary) 12%, var(--elevated)); }
+  .option[aria-pressed="true"] .key { background: var(--primary); border-color: var(--primary); color: var(--black); }
+  .option:disabled { color: var(--white); cursor: default; }
+  .ask-state { margin: calc(38 * var(--u)) 0 0; font-family: var(--mono); font-size: calc(24 * var(--u)); color: var(--muted); min-height: 1.4em; }
+  /* Pinned to the top, so the counter and the bar stay put when a question
+     runs to two lines. */
+  #ask { align-self: start; margin-top: calc(86 * var(--u)); }
+  .options { transition: opacity .3s var(--ease); }
+  #ask[data-writing] .options { opacity: .3; }
+  #ask[data-writing] .ask-actions { visibility: hidden; }
+  #ask[data-writing] .ask-state { color: var(--white); font-size: calc(32 * var(--u)); }
+  .ask-state .loading { padding: 0 0 calc(16 * var(--u)); }
+  .ask-actions { display: flex; justify-content: center; margin-top: calc(26 * var(--u)); }
+  .entry-start {
+    margin-top: calc(72 * var(--u)); min-height: calc(112 * var(--u));
+    padding: 0 calc(96 * var(--u)); font-size: calc(40 * var(--u));
+  }
+  form[hidden] { display: none; }
+  /* With no score above it, the outcome's label is the headline. */
+  #result .score[hidden] ~ .archetype {
+    margin-top: calc(44 * var(--u)); font-family: var(--display); font-weight: 900;
+    font-size: calc(72 * var(--u)); line-height: 1.15; color: var(--primary); text-wrap: balance;
+  }
+  #result .score[hidden] ~ .verdict { margin-top: calc(32 * var(--u)); }
+  /* No score fills the screen, so the title and verdict sit in the middle of
+     the space above the card rather than under the top edge. */
+  #result:has(.score[hidden]) .result-handle { margin-top: auto; }
+  /* Georgian sits taller than Latin and has no capitals to set the rhythm. */
+  :lang(ka) h1 { line-height: 1.3; }
+  :lang(ka) .ask-q, :lang(ka) .verdict { line-height: 1.45; }
+  /* FiraGO has no italic, and a slanted Georgian letter is a smeared one. */
+  :lang(ka) button { font-style: normal; }
+  @media (prefers-reduced-motion: reduce) { .option { transition: none; } }
+
+  /* A standing stand. The question fills the top, where the eye is; the
+     answers sit low and full width, where the hand is, bottom aligned so
+     they hold still whatever the question's length. */
+  @media (orientation: portrait) {
+    .entry-start { min-width: 62%; min-height: calc(134 * var(--u)); font-size: calc(48 * var(--u)); padding: 0 calc(64 * var(--u)); }
+
+    #ask[data-active] {
+      align-self: stretch; margin-top: 0;
+      display: flex; flex-direction: column;
+      min-height: calc(100dvh - 2 * calc(40 * var(--u)));
+      padding-top: calc(58 * var(--u));
+    }
+    .ask-count { font-size: calc(30 * var(--u)); }
+    .ask-progress { width: 100%; margin-top: calc(18 * var(--u)); }
+    .ask-progress span { height: calc(10 * var(--u)); }
+    .ask-head {
+      flex: 1; display: flex; flex-direction: column; justify-content: flex-end;
+      margin: 0; padding: calc(76 * var(--u)) 0 calc(72 * var(--u));
+    }
+    .ask-q { font-size: calc(70 * var(--u)); line-height: 1.2; }
+    .options { width: 100%; gap: calc(20 * var(--u)); margin-top: 0; }
+    .option {
+      min-height: calc(160 * var(--u)); padding: calc(24 * var(--u)) calc(36 * var(--u));
+      gap: calc(30 * var(--u)); border-radius: calc(28 * var(--u));
+      font-size: calc(40 * var(--u));
+    }
+    .option .key { width: calc(68 * var(--u)); height: calc(68 * var(--u)); font-size: calc(30 * var(--u)); }
+    .ask-state { min-height: calc(132 * var(--u)); margin-top: calc(28 * var(--u)); }
+    #ask[data-writing] .ask-state { font-size: calc(40 * var(--u)); }
+    .ask-actions { margin-top: 0; }
+    .ask-actions .act { min-height: calc(104 * var(--u)); font-size: calc(36 * var(--u)); padding: 0 calc(64 * var(--u)); }
+
+    #result:has(.score[hidden]) .result-handle { font-size: calc(32 * var(--u)); }
+    #result:has(.score[hidden]) .archetype { font-size: calc(104 * var(--u)); }
+    #result:has(.score[hidden]) .verdict { font-size: calc(50 * var(--u)); text-wrap: balance; }
+    #result:has(.score[hidden]) .take { grid-template-columns: 1fr; justify-items: center; text-align: center; gap: calc(24 * var(--u)); padding: calc(40 * var(--u)); }
+    #result:has(.score[hidden]) .qr-frame img { width: calc(390 * var(--u)); }
+    #result:has(.score[hidden]) .take-title { font-size: calc(54 * var(--u)); }
+    #result:has(.score[hidden]) .take-sub { font-size: calc(30 * var(--u)); margin-bottom: calc(32 * var(--u)); }
+    #result:has(.score[hidden]) .take-actions { display: grid; width: 100%; gap: calc(14 * var(--u)); }
+    #result:has(.score[hidden]) .take-actions .act { min-height: calc(120 * var(--u)); font-size: calc(38 * var(--u)); }
+    #result:has(.score[hidden]) .countdown { font-size: calc(30 * var(--u)); }
+  }
+
+  .countdown { font-family: var(--mono); font-size: calc(26 * var(--u)); color: var(--muted); margin: calc(24 * var(--u)) 0 0; font-variant-numeric: tabular-nums; }
+  .note { font-family: var(--mono); font-size: calc(22 * var(--u)); color: var(--subtle); margin: calc(20 * var(--u)) 0 0; min-height: 1.3em; }
 
 
   /* Hidden menu. A device locked to one app still has to be serviceable, so
@@ -471,6 +600,7 @@
     padding: 16px 18px; text-align: left;
   }
   .admin select:focus, .admin input:focus { outline: none; border-color: var(--primary); }
+  #aScenario { margin-top: 8px; }
 
   .acts { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin-top: 12px; }
   .acts button, .admin .full {
@@ -551,11 +681,16 @@
   </symbol>
 </svg>
 
+{{if .Snow}}<canvas id="snow" aria-hidden="true"></canvas><canvas id="drifts" aria-hidden="true"></canvas>{{end}}
+
 <section class="screen" id="entry" data-active>
   <svg class="mark"><use href="#logo"/></svg>
   <h1>{{.Headline}}</h1>
-  <p class="lede">{{.Pack.Lede}}</p>
-  <form id="form">
+  <p class="lede">{{.Lede}}</p>
+  {{- if .Asked}}
+  <button class="act primary entry-start" id="begin" type="button" data-snow-catch>{{.Asked.Start}}</button>
+  {{- end}}
+  <form id="form"{{if eq .Pack.Lookup "questions"}} hidden{{end}}>
     <input id="handle" autocomplete="off" autocapitalize="off"
            spellcheck="false" enterkeyhint="go" inputmode="none" autofocus>
     <button type="submit" id="go" disabled aria-label="Start">&rarr;</button>
@@ -572,6 +707,19 @@
   <p class="pick-state" id="pickState" role="status" aria-live="polite"></p>
   <div class="pick-actions">
     <button class="act ghost" id="notMe" type="button">None of these, search again</button>
+  </div>
+</section>
+
+<section class="screen" id="ask">
+  <p class="ask-count" id="askCount"></p>
+  <div class="progress ask-progress" id="askProgress" aria-hidden="true"></div>
+  <div class="ask-head">
+    <h2 class="ask-q" id="askQ"></h2>
+  </div>
+  <div class="options" id="options" role="group" aria-labelledby="askQ"></div>
+  <p class="ask-state" id="askState" role="status" aria-live="polite"></p>
+  <div class="ask-actions">
+    <button class="act ghost" id="askBack" type="button" data-snow-catch>Back</button>
   </div>
 </section>
 
@@ -609,8 +757,8 @@
       <p class="take-title">Take it with you</p>
       <p class="take-sub">Scan for your full roast.</p>
       <div class="take-actions">
-        <button class="act primary" id="print">Print my receipt</button>
-        <button class="act ghost" id="again">Start over</button>
+        <button class="act primary" id="print" data-snow-catch>Print my receipt</button>
+        <button class="act ghost" id="again" data-snow-catch>Start over</button>
       </div>
     </div>
   </div>
@@ -629,14 +777,59 @@
   </div>
 </div>
 
-<script type="application/json" id="boot">{"pack": {{.Pack}}, "shareBase": {{.Receipt.ShareBase}}, "timeZone": {{.TimeZone}}}</script>
+<script type="application/json" id="boot">{"pack": {{.Pack}}, "shareBase": {{.Receipt.ShareBase}}, "timeZone": {{.TimeZone}}, "asked": {{.Asked}}}</script>
 <script>
 (() => {
   const $ = id => document.getElementById(id);
-  const screens = ['entry', 'pick', 'audit', 'result'];
+  const screens = ['entry', 'pick', 'ask', 'audit', 'result'];
 
-  // Set in the hidden menu. Brings the handle rules and the loader's words.
-  const { pack, shareBase, timeZone } = JSON.parse($('boot').textContent);
+  // Set in the hidden menu. Brings the handle rules and the loader's words,
+  // and on the questions pack the scenario to ask.
+  const { pack, shareBase, timeZone, asked } = JSON.parse($('boot').textContent);
+
+  // What the stand itself says around a scenario, in the scenario's language.
+  // A roast is always in English.
+  const words = {
+    en: {
+      question: (i, n) => `Question ${i} of ${n}`,
+      back: 'Back',
+      writing: 'Writing your result...',
+      failed: 'Back to the start in a few seconds.',
+      takeTitle: 'Take it with you',
+      takeSub: asked ? 'Scan for your full result.' : 'Scan for your full roast.',
+      qr: asked ? 'QR code for your full result' : 'QR code for your full roast',
+      print: 'Print my receipt',
+      printing: 'Printing',
+      printed: 'Take your receipt',
+      scan: 'Scan the code for the digital version.',
+      retry: 'Try again',
+      again: 'Start over',
+      done: 'Done',
+      countdown: clock => `Back to the start in ${clock}`,
+    },
+    ka: {
+      question: (i, n) => `კითხვა ${i} / ${n}`,
+      back: 'უკან',
+      writing: 'შენს შედეგს ვწერთ...',
+      failed: 'რამდენიმე წამში თავიდან დავიწყებთ.',
+      takeTitle: 'წაიღე თან',
+      takeSub: 'დაასკანერე სრული შედეგისთვის.',
+      qr: 'QR კოდი სრული შედეგისთვის',
+      print: 'ქვითრის ამობეჭდვა',
+      printing: 'იბეჭდება',
+      printed: 'აიღე ქვითარი',
+      scan: 'დაასკანერე კოდი ციფრული ვერსიისთვის.',
+      retry: 'კიდევ სცადე',
+      again: 'თავიდან დაწყება',
+      done: 'მზადაა',
+      countdown: clock => `საწყის ეკრანზე დაბრუნება ${clock}`,
+    },
+  };
+  const t = words[asked && asked.lang] || words.en;
+  $('askBack').textContent = t.back;
+  document.querySelector('#result .take-title').textContent = t.takeTitle;
+  document.querySelector('#result .take-sub').textContent = t.takeSub;
+  $('shareQr').alt = t.qr;
   const clock = (d, opts) => new Intl.DateTimeFormat('en-US', { timeZone, hourCycle: 'h23', ...opts }).format(d);
   const handleRule = new RegExp('[^' + pack.handleChars + ']', 'gu');
   const searching = pack.lookup === 'search';
@@ -845,11 +1038,12 @@
   setInterval(() => {
     if (current !== 'result') return;
     const left = Math.max(0, Math.ceil((deadline - Date.now()) / 1000));
-    $('countdown').textContent = `Back to the start in ${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`;
+    $('countdown').textContent = t.countdown(`${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`);
   }, 250);
   function reset() {
     if (stream) { stream.close(); stream = null; }
     feed.stop();
+    if (quiz) quiz.stop();
     $('handle').value = '';
     delete $('handle').dataset.linked;
     $('go').disabled = $('kbGo').disabled = true;
@@ -1418,6 +1612,8 @@
   function finish() {
     const url = shareBase.replace(/\/$/, '') + '/' + roast.code;
     $('resultHandle').textContent = shown(roast.handle);
+    // A result that is not a roast has no score to show.
+    document.querySelector('#result .score').hidden = $('scoreScale').hidden = !roast.score;
     const score = Number.parseInt(String(roast.score).split('/')[0].trim(), 10) || 0;
     $('score').textContent = String(score);
     $('scoreScale').style.setProperty('--score', `${Math.max(0, Math.min(100, score))}%`);
@@ -1427,11 +1623,121 @@
     $('finalVerdict').textContent = '“' + roast.verdict + '”';
     $('shareQr').src = '/qr?m=8&d=' + encodeURIComponent(url + '?s=screen');
     $('print').disabled = false;
-    $('print').textContent = 'Print my receipt';
-    $('again').textContent = 'Start over';
+    $('print').textContent = t.print;
+    $('again').textContent = t.again;
     $('note').textContent = '';
     resultWait = twoMinutes;
     show('result');
+  }
+
+  // The questions pack asks the scenario one question at a time. A tap
+  // answers and moves on, Back takes the last answer back, and the last
+  // answer sends them all.
+  const quiz = asked && {
+    at: 0, picked: [], src: null, moving: null,
+
+    begin() {
+      this.stop();
+      this.at = 0;
+      this.picked = [];
+      show('ask');
+      this.draw();
+    },
+
+    draw() {
+      const q = asked.questions[this.at];
+      $('askCount').textContent = t.question(this.at + 1, asked.questions.length);
+      [...$('askProgress').children].forEach((seg, i) => {
+        seg.dataset.state = i < this.at ? 'done' : i === this.at ? 'active' : '';
+      });
+      $('askQ').textContent = q.text;
+      $('askState').textContent = '';
+      $('ask').removeAttribute('data-writing');
+      $('askBack').disabled = false;
+      $('options').innerHTML = '';
+      q.options.forEach((o, i) => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'option';
+        b.dataset.snowCatch = '';
+        b.setAttribute('aria-pressed', String(this.picked[this.at] === i));
+        b.innerHTML = `<span class="key" aria-hidden="true">${'ABCDEF'[i]}</span><span>${esc(o.text)}</span>`;
+        b.addEventListener('click', () => this.answer(i, b));
+        $('options').append(b);
+      });
+      // The entrance plays again, so each question reads as a new one.
+      for (const el of [$('askQ').parentElement, $('options')]) {
+        el.style.animation = 'none';
+        void el.offsetWidth;
+        el.style.animation = '';
+      }
+    },
+
+    // The picked answer holds for a beat, so the tap registers before the
+    // next question replaces it.
+    answer(i, b) {
+      if (this.moving || this.src) return;
+      this.picked[this.at] = i;
+      this.picked.length = this.at + 1;
+      for (const o of $('options').children) o.setAttribute('aria-pressed', String(o === b));
+      this.moving = setTimeout(() => {
+        this.moving = null;
+        if (this.at + 1 < asked.questions.length) {
+          this.at++;
+          this.draw();
+        } else {
+          this.send();
+        }
+      }, 240);
+    },
+
+    back() {
+      if (this.moving || this.src) return;
+      if (this.at === 0) return reset();
+      this.at--;
+      this.draw();
+    },
+
+    send() {
+      for (const o of $('options').children) o.disabled = true;
+      $('askBack').disabled = true;
+      $('ask').setAttribute('data-writing', '');
+      $('askState').innerHTML = `<span class="loading" aria-hidden="true"><i></i><i></i><i></i></span>${esc(t.writing)}`;
+      for (const seg of $('askProgress').children) seg.dataset.state = 'done';
+      const src = new EventSource('/api/roast?answers=' + this.picked.join(',') + location.search.replace('?', '&'));
+      this.src = stream = src;
+      src.onmessage = e => {
+        const u = JSON.parse(e.data);
+        if (u.phase === 'done') {
+          src.close();
+          this.src = stream = null;
+          roast = u.roast;
+          finish();
+        }
+        if (u.phase === 'error') this.fail(src, u.error);
+        resetIdleTimer();
+      };
+      src.onerror = () => this.fail(src, 'Could not reach the stand.');
+    },
+
+    fail(src, message) {
+      src.close();
+      $('ask').removeAttribute('data-writing');
+      $('askState').textContent = message + ' ' + t.failed;
+      setTimeout(() => stream === src && reset(), 6000);
+    },
+
+    stop() {
+      clearTimeout(this.moving);
+      this.moving = null;
+      if (this.src) this.src.close();
+      this.src = null;
+    },
+  };
+  if (quiz) {
+    for (let i = 0; i < asked.questions.length; i++) $('askProgress').append(document.createElement('span'));
+    $('begin').addEventListener('click', () => quiz.begin());
+    $('askBack').addEventListener('click', () => quiz.back());
   }
 
   // Web Serial is what lets the kiosk be a hosted URL with nothing installed.
@@ -1496,7 +1802,7 @@
 
   $('print').addEventListener('click', async e => {
     e.target.disabled = true;
-    e.target.textContent = 'Printing';
+    e.target.textContent = t.printing;
     try {
       if (serial.port) {
         const res = await fetch('/receipt.bin?code=' + roast.code + location.search.replace('?', '&'));
@@ -1509,14 +1815,14 @@
         });
         if (!res.ok) throw new Error(await res.text());
       }
-      e.target.textContent = 'Take your receipt';
-      $('note').textContent = 'Scan the code for the digital version.';
-      $('again').textContent = 'Done';
+      e.target.textContent = t.printed;
+      $('note').textContent = t.scan;
+      $('again').textContent = t.done;
       resultWait = 60 * 1000;
       resetIdleTimer();
     } catch (err) {
       e.target.disabled = false;
-      e.target.textContent = 'Try again';
+      e.target.textContent = t.retry;
       $('note').textContent = err.message || String(err);
     }
   });
@@ -1736,10 +2042,19 @@
         </div>
       </div>
 
+      <h3>Screen</h3>
+      <select id="aSnow" aria-label="Snow">
+        ${[['season', 'Snow from 25 November to 10 January'], ['off', 'No snow']]
+          .map(([v, label]) => `<option value="${v}"${v === s.snow ? ' selected' : ''}>${label}</option>`).join('')}
+      </select>
+
       <h3>Roasting</h3>
       <select id="aPack">
         ${(s.packs || []).map(p => `<option value="${esc(p.key)}"${p.key === s.pack ? ' selected' : ''}>${esc(p.name)}</option>`).join('')}
       </select>
+      ${s.pack === 'questions' && (s.scenarios || []).length ? `<select id="aScenario" aria-label="Questions">
+        ${s.scenarios.map(c => `<option value="${esc(c.key)}"${c.key === s.scenario ? ' selected' : ''}>${esc(c.name)}</option>`).join('')}
+      </select>` : ''}
 
       <h3>Roast service</h3>
       <select id="aSource">
@@ -1863,6 +2178,21 @@
     on('aPack', async e => {
       try {
         say(await call('/admin/settings', new URLSearchParams({ pack: e.target.value })));
+        setTimeout(() => location.reload(), 600);
+      } catch (err) { say(err.message, true); }
+    }, 'change');
+
+    // The snow is drawn when the page loads, so a change reloads it.
+    on('aSnow', async e => {
+      try {
+        say(await call('/admin/settings', new URLSearchParams({ snow: e.target.value })));
+        setTimeout(() => location.reload(), 600);
+      } catch (err) { say(err.message, true); }
+    }, 'change');
+
+    on('aScenario', async e => {
+      try {
+        say(await call('/admin/settings', new URLSearchParams({ scenario: e.target.value })));
         setTimeout(() => location.reload(), 600);
       } catch (err) { say(err.message, true); }
     }, 'change');
@@ -2118,6 +2448,273 @@
   } else {
     show('entry');
   }
+})();
+</script>
+<script>
+// Snow, after lifeat's (components/snowfall in lifeatupgaming-front): the same
+// flakes, depth, sway and gusting wind at about half the count, and the same
+// drifts that build on the buttons a visitor taps. Flakes fall behind the
+// screens; drifts sit in front, on [data-snow-catch] elements only, and never
+// within reach of the QR code. Off in the hidden menu, out of season, and
+// under reduced motion.
+(() => {
+  const canvas = document.getElementById('snow');
+  const drifts = document.getElementById('drifts');
+  if (!canvas || !drifts) return;
+  const today = new Date(), m = today.getMonth(), d = today.getDate();
+  if (!(m > 10 || (m === 10 && d >= 25) || (m === 0 && d <= 10))) {
+    canvas.remove();
+    drifts.remove();
+    return;
+  }
+
+  const ctx = canvas.getContext('2d');
+  const dctx = drifts.getContext('2d');
+  const between = (min, max) => min + Math.random() * (max - min);
+  const lerp = (min, max, t) => min + (max - min) * t;
+  const jitter = (v, amount) => v * (1 - amount + Math.random() * amount * 2);
+
+  // A soft dot drawn once and stamped for every flake.
+  const sprite = document.createElement('canvas');
+  sprite.width = sprite.height = 32;
+  const sc = sprite.getContext('2d');
+  const glow = sc.createRadialGradient(16, 16, 0, 16, 16, 16);
+  glow.addColorStop(0, '#fffbf8');
+  glow.addColorStop(0.3, '#fffbf8');
+  glow.addColorStop(0.55, 'rgba(255, 251, 248, 0.35)');
+  glow.addColorStop(0.75, 'rgba(0, 0, 0, 0.08)');
+  glow.addColorStop(1, 'transparent');
+  sc.fillStyle = glow;
+  sc.fillRect(0, 0, 32, 32);
+
+  let width = 0, height = 0, dpr = 1, size = 1, flakes = [], frame = 0, last = 0, lastScan = 0;
+
+  // Most flakes are far and small; the nearest few are big, faint and out of
+  // focus.
+  const spawn = y => {
+    const depth = Math.random() ** 1.6;
+    const bokeh = depth > 0.9;
+    return {
+      x: Math.random() * width, y, depth,
+      r: jitter(lerp(0.8, 2.8, depth), 0.15) * (bokeh ? 1.7 : 1) * size,
+      alpha: jitter(lerp(0.25, 0.8, depth), 0.15) * (bokeh ? 0.55 : 1),
+      speed: jitter(lerp(12, 36, depth), 0.2) * size,
+      sway: between(5, 18), swayFreq: between(0.2, 0.5), phase: Math.random() * Math.PI * 2,
+    };
+  };
+
+  // ---- Drifts: a height every 2px along a top edge, lumpy, tapered at the
+  // ends, filled by the flakes that land on it.
+  const STEP = 2, PAD = 4, HANG = 10, SPREAD = 5;
+  const tone = { highlight: '#ffffff', body: '#fffbf8', shade: '#d5dee8', shadow: 'rgba(0, 0, 0, 0.3)', ice: 'rgba(214, 232, 255, 0.35)' };
+  const taper = t => Math.sin(Math.PI * t) ** 0.3;
+  const caps = new WeakMap();
+  let surfaces = [];
+
+  const createCap = span => {
+    const count = Math.max(2, Math.ceil(span / STEP) + 1);
+    const peak = Math.min(22 * size, Math.max(4 * size, span * 0.06));
+    const fill = between(0.3, 0.55);
+    const waves = [0, 1, 2].map(i => ({ freq: (i + 1) * between(1.5, 3.5), phase: Math.random() * Math.PI * 2, amp: 0.18 / (i + 1) }));
+    const heights = new Float32Array(count), limits = new Float32Array(count);
+    for (let i = 0; i < count; i++) {
+      const t = i / (count - 1);
+      let lumps = 1;
+      for (const w of waves) lumps += w.amp * Math.sin(t * w.freq * Math.PI * 2 + w.phase);
+      limits[i] = peak * taper(t) * lumps;
+      heights[i] = limits[i] * fill;
+    }
+    const icicles = [];
+    if (span >= 140) {
+      const n = 1 + Math.floor(Math.random() * 3);
+      for (let i = 0; i < n; i++) {
+        const t = i === 2 ? between(0.35, 0.65) : i === 0 ? between(0.06, 0.2) : between(0.8, 0.94);
+        icicles.push({ x: t * span, length: between(4, 10), width: between(1.6, 2.8) });
+      }
+    }
+    return { heights, limits, icicles, span, peak, dirty: true, image: document.createElement('canvas') };
+  };
+
+  const capFor = (el, span) => {
+    const had = caps.get(el);
+    if (had && Math.abs(had.span - span) < 4) return had;
+    const cap = createCap(span);
+    caps.set(el, cap);
+    return cap;
+  };
+
+  const addSnow = (cap, x, amount) => {
+    const center = x / STEP, reach = Math.ceil(SPREAD * 3 / STEP);
+    const to = Math.min(cap.heights.length - 1, Math.ceil(center + reach));
+    for (let i = Math.max(0, Math.floor(center - reach)); i <= to; i++) {
+      const dist = (i - center) * STEP;
+      cap.heights[i] = Math.min(cap.limits[i], cap.heights[i] + amount * Math.exp(-(dist * dist) / (2 * SPREAD * SPREAD)));
+    }
+    cap.dirty = true;
+  };
+
+  const heightAt = (cap, x) => {
+    const i = Math.round(x / STEP);
+    return i < 0 || i >= cap.heights.length ? 0 : cap.heights[i];
+  };
+
+  const render = cap => {
+    const { heights, image } = cap;
+    const w = cap.span + PAD * 2, h = cap.peak + PAD + HANG;
+    image.width = Math.ceil(w * dpr);
+    image.height = Math.ceil(h * dpr);
+    const c = image.getContext('2d');
+    c.setTransform(dpr, 0, 0, dpr, 0, 0);
+    c.clearRect(0, 0, w, h);
+    cap.dirty = false;
+    const base = cap.peak + PAD, lastI = heights.length - 1;
+    const shown = i => (heights[i] < 0.3 ? 0 : heights[i]);
+    c.beginPath();
+    c.moveTo(PAD, base - shown(0));
+    for (let i = 1; i < lastI; i++) {
+      const x = PAD + i * STEP;
+      c.quadraticCurveTo(x, base - shown(i), x + STEP / 2, base - (shown(i) + shown(i + 1)) / 2);
+    }
+    c.lineTo(PAD + lastI * STEP, base - shown(lastI));
+    for (let i = lastI; i >= 0; i--) c.lineTo(PAD + i * STEP, base + Math.min(0.5, shown(i)));
+    c.closePath();
+    const shade = c.createLinearGradient(0, PAD, 0, base + 0.5);
+    shade.addColorStop(0, tone.highlight);
+    shade.addColorStop(0.55, tone.body);
+    shade.addColorStop(1, tone.shade);
+    c.fillStyle = shade;
+    c.shadowColor = tone.shadow;
+    c.shadowBlur = 3;
+    c.shadowOffsetY = 1;
+    c.fill();
+    c.shadowColor = 'transparent';
+    // Icicles grow once the drift above them is more than 40% full.
+    for (const icicle of cap.icicles) {
+      const i = Math.round(icicle.x / STEP);
+      const grown = Math.max(0, heights[i] / cap.limits[i] - 0.4) / 0.6;
+      if (grown <= 0) continue;
+      const x = PAD + icicle.x, length = Math.min(HANG - 1, icicle.length * grown);
+      const ice = c.createLinearGradient(0, base, 0, base + length);
+      ice.addColorStop(0, tone.highlight);
+      ice.addColorStop(1, tone.ice);
+      c.fillStyle = ice;
+      c.beginPath();
+      c.moveTo(x - icicle.width, base);
+      c.quadraticCurveTo(x - icicle.width * 0.3, base + length * 0.6, x, base + length);
+      c.quadraticCurveTo(x + icicle.width * 0.3, base + length * 0.6, x + icicle.width, base);
+      c.closePath();
+      c.fill();
+    }
+  };
+
+  // Catchers come and go with the screens, so the list is refreshed often.
+  // Each drift waits for its element to hold still, so nothing hangs in the
+  // air while a screen slides in.
+  const scan = () => {
+    const known = new Map(surfaces.map(s => [s.el, s]));
+    surfaces = [...document.querySelectorAll('[data-snow-catch]')].map(el => known.get(el) || { el, alpha: 0, still: 0 });
+  };
+
+  const overlaps = (a, b) => a && b && a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
+
+  const track = (s, now, dt, qr) => {
+    const r = s.el.getBoundingClientRect();
+    const w = s.el.offsetWidth, h = s.el.offsetHeight;
+    if (w < 64 || h < 24 || r.top < 4 || r.top > height) {
+      s.alpha = 0;
+      s.box = null;
+      return;
+    }
+    // Layout size, so a press that scales the button keeps its drift.
+    const left = r.left + (r.width - w) / 2, top = r.top + (r.height - h) / 2;
+    if (!s.box || Math.abs(s.box.x - left) > 0.5 || Math.abs(s.box.y - top) > 0.5 || s.box.w !== w) s.still = now;
+    const radius = parseFloat(getComputedStyle(s.el).borderTopLeftRadius) || 0;
+    const inset = Math.max(6, Math.min(radius, h / 2, w / 2) * 0.8);
+    s.cap = capFor(s.el, w - inset * 2);
+    s.box = { x: left, y: top, w, inset };
+    const reach = { left: left + inset - PAD, right: left + w - inset + PAD, top: top - s.cap.peak - PAD, bottom: top + HANG };
+    const steady = now - s.still >= 200 && !overlaps(reach, qr);
+    s.alpha = steady ? Math.min(1, s.alpha + dt / 0.5) : Math.max(0, s.alpha - dt / 0.35);
+  };
+
+  const landed = (x, prevY, y, amount) => {
+    for (const s of surfaces) {
+      if (s.alpha < 0.5 || !s.box) continue;
+      const along = x - (s.box.x + s.box.inset);
+      if (along <= 0 || along >= s.cap.span) continue;
+      const edge = s.box.y - heightAt(s.cap, along);
+      if (prevY < edge && y >= edge) {
+        addSnow(s.cap, along, amount);
+        return true;
+      }
+    }
+    return false;
+  };
+
+  const resize = () => {
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    width = innerWidth;
+    height = innerHeight;
+    // The same unit as the page's --u, so the snow scales with everything else.
+    size = width < height ? Math.min(width / 1080, height / 1920) : Math.min(width / 1920, height / 1080);
+    for (const c of [canvas, drifts]) {
+      c.width = Math.round(width * dpr);
+      c.height = Math.round(height * dpr);
+    }
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    dctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    flakes = Array.from({ length: 28 }, () => spawn(Math.random() * height));
+    for (const s of surfaces) if (s.cap) s.cap.dirty = true;
+  };
+
+  const tick = now => {
+    const dt = Math.min((now - last) / 1000, 0.05);
+    last = now;
+    const t = now / 1000;
+    if (now - lastScan > 300) { lastScan = now; scan(); }
+    const qrEl = document.querySelector('.screen[data-active] .qr-frame');
+    const qr = qrEl && qrEl.getBoundingClientRect();
+    for (const s of surfaces) track(s, now, dt, qr);
+
+    const wind = 4 + 10 * Math.sin(t / 23 * Math.PI * 2) * (0.6 + 0.4 * Math.sin(t / (23 * 0.37) * Math.PI * 2));
+    ctx.clearRect(0, 0, width, height);
+    for (let i = 0; i < flakes.length; i++) {
+      const f = flakes[i];
+      const prevY = f.y;
+      f.y += f.speed * dt;
+      f.x += wind * (0.4 + 0.6 * f.depth) * size * dt;
+      if (f.x > width + 20) f.x -= width + 40;
+      else if (f.x < -20) f.x += width + 40;
+      const x = f.x + Math.sin(t * f.swayFreq + f.phase) * f.sway;
+      if (f.y > height + 10 || landed(x, prevY, f.y, f.r * 0.6)) { flakes[i] = spawn(-10); continue; }
+      const s = f.r * 3;
+      ctx.globalAlpha = f.alpha;
+      ctx.drawImage(sprite, x - s / 2, f.y - s / 2, s, s);
+    }
+
+    dctx.clearRect(0, 0, width, height);
+    for (const s of surfaces) {
+      if (s.alpha <= 0 || !s.box) continue;
+      if (s.cap.dirty) render(s.cap);
+      dctx.globalAlpha = s.alpha;
+      dctx.drawImage(s.cap.image, s.box.x + s.box.inset - PAD, s.box.y - s.cap.peak - PAD, s.cap.span + PAD * 2, s.cap.peak + PAD + HANG);
+    }
+    frame = requestAnimationFrame(tick);
+  };
+
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+  const sync = () => {
+    cancelAnimationFrame(frame);
+    ctx.clearRect(0, 0, width, height);
+    dctx.clearRect(0, 0, width, height);
+    if (reduced.matches) return;
+    last = performance.now();
+    frame = requestAnimationFrame(tick);
+  };
+  addEventListener('resize', resize);
+  reduced.addEventListener('change', sync);
+  resize();
+  sync();
 })();
 </script>
 </body>
