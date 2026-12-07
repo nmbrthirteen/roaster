@@ -1873,6 +1873,7 @@
   }
 
   function closeAdmin() {
+    if (admin.stale) return location.reload();
     admin.el.hidden = true;
     admin.code = '';
     say('');
@@ -2030,6 +2031,7 @@
       </select>
 
       <div class="acts">
+        <button id="aPull" class="full">Refresh events from GitHub</button>
         <button id="aNewEvent" class="full">Add an event</button>
       </div>
       <div id="aNewForm" hidden>
@@ -2157,6 +2159,22 @@
       if (!form.hidden) $('aName').focus();
     });
     on('aCancel', () => { $('aNewForm').hidden = true; say(''); });
+
+    // The menu redraws with the new events at once. The page is drawn for
+    // one scenario, so it reloads when the menu closes.
+    on('aPull', e => act(async () => {
+      e.target.disabled = true;
+      e.target.textContent = 'Downloading';
+      try {
+        const msg = await call('/admin/events/pull', new URLSearchParams());
+        admin.stale = true;
+        await refresh();
+        return msg;
+      } finally {
+        e.target.disabled = false;
+        e.target.textContent = 'Refresh events from GitHub';
+      }
+    }));
 
     on('aCreate', () => act(async () => {
       const name = $('aName').value.trim();

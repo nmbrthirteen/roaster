@@ -83,6 +83,7 @@ func (s *Server) adminRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("/admin/settings", s.post(s.adminSettings))
 	mux.HandleFunc("/admin/service", s.guard(s.adminService))
 	mux.HandleFunc("/admin/reprint", s.post(s.adminReprint))
+	mux.HandleFunc("/admin/events/pull", s.post(s.adminPullEvents))
 	mux.HandleFunc("/admin/wifi/scan", s.guard(s.wifiScan))
 	mux.HandleFunc("/admin/wifi/connect", s.post(s.wifiConnect))
 	mux.HandleFunc("/admin/wifi/forget", s.post(s.wifiForget))
@@ -205,6 +206,36 @@ func (s *Server) adminSettings(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	fmt.Fprint(w, "Saved.")
+}
+
+// adminPullEvents downloads the event files from the repo into the stand's
+// events folder, so new questions reach a locked stand with one press.
+func (s *Server) adminPullEvents(w http.ResponseWriter, r *http.Request) {
+	source := s.events
+	if source == "" {
+		source = event.Source
+	}
+	dir := state.Resolve(s.st.config().EventsDir)
+	ctx, cancel := context.WithTimeout(r.Context(), 30*time.Second)
+	defer cancel()
+	got, err := event.Pull(ctx, &http.Client{Timeout: 15 * time.Second}, source, dir)
+	if err != nil {
+		http.Error(w, "Could not download the event files ("+err.Error()+"). Check the internet and try again.", http.StatusBadGateway)
+		return
+	}
+	s.st.setEventsDir(dir)
+	if err := s.st.reloadEvents(); err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
+	msg := fmt.Sprintf("Downloaded %d event files.", len(got.Saved))
+	if len(got.Saved) == 1 {
+		msg = "Downloaded 1 event file."
+	}
+	for _, skip := range got.Skipped {
+		msg += " Skipped " + skip + "."
+	}
+	fmt.Fprint(w, msg)
 }
 
 // adminService tests the roast source as the settings stand now.

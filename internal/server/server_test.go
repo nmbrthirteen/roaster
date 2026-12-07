@@ -3,6 +3,7 @@ package server
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -331,5 +332,39 @@ func TestTheMenuTurnsTheSnowOff(t *testing.T) {
 	}
 	if strings.Contains(get(t, h, "/kiosk").Body.String(), `<canvas id="snow"`) {
 		t.Errorf("the snow should be gone once the menu turns it off")
+	}
+}
+
+// Refresh events brings a new event and its questions onto a running stand.
+func TestRefreshEventsPullsNewQuestionsOntoTheStand(t *testing.T) {
+	var srv *httptest.Server
+	srv = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/list" {
+			fmt.Fprintf(w, `[{"name":"meetup.json","type":"file","download_url":"%s/raw"}]`, srv.URL)
+			return
+		}
+		fmt.Fprint(w, `{"code":"meetup","name":"Meetup","scenarios":[{"key":"role",
+			"questions":[{"text":"Q","options":[{"text":"a","points":{"x":1}},{"text":"b"}]}],
+			"outcomes":[{"key":"x","label":"X","verdict":"V"}]}]}`)
+	}))
+	defer srv.Close()
+
+	cfg := config.Defaults()
+	cfg.EventsDir, cfg.AdminPIN, cfg.Printer = t.TempDir(), "1379", ""
+	s, err := New(Options{Config: cfg, Saved: cfg, Path: filepath.Join(t.TempDir(), "roaster.json"), Provider: stub{}, Events: srv.URL + "/list"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	h := s.Handler()
+
+	req := httptest.NewRequest(http.MethodPost, "/admin/events/pull", nil)
+	req.Header.Set("X-Admin-Pin", "1379")
+	w := httptest.NewRecorder()
+	h.ServeHTTP(w, req)
+	if w.Code != http.StatusOK || !strings.Contains(w.Body.String(), "Downloaded 1 event file.") {
+		t.Fatalf("got %d %q", w.Code, w.Body.String())
+	}
+	if ev, ok := s.st.eventSet().Get("meetup"); !ok || len(ev.Scenarios) != 1 {
+		t.Errorf("the stand should run the pulled event at once, got %+v", ev)
 	}
 }
