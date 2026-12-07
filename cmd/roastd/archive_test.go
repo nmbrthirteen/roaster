@@ -8,6 +8,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/upgaming/roaster/internal/event"
+	"github.com/upgaming/roaster/internal/questions"
 	"github.com/upgaming/roaster/internal/roast"
 )
 
@@ -122,5 +124,57 @@ func TestShutdownStopsTheWaitForAnEntry(t *testing.T) {
 	case <-finished:
 	case <-time.After(5 * time.Second):
 		t.Fatal("markPrinted kept sleeping after shutdown")
+	}
+}
+
+func TestAQuestionsRoastSavesItsScenarioAndAnswers(t *testing.T) {
+	got := make(chan entry, 1)
+	strapi := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var body map[string]entry
+		json.NewDecoder(r.Body).Decode(&body)
+		w.WriteHeader(http.StatusCreated)
+		got <- body["data"]
+	}))
+	defer strapi.Close()
+
+	sc := event.Scenario{
+		Key:       "role",
+		Questions: []event.Question{{Text: "How do you start?", Options: []event.Option{{Text: "Write code", Points: map[string]int{"b": 1}}, {Text: "Sketch it"}}}},
+		Outcomes:  []event.Outcome{{Key: "b", Label: "Backend", Verdict: "Behind the screen."}},
+	}
+	a := archive{next: questions.Audit{}, url: strapi.URL, token: "t"}
+	if _, err := a.Roast(context.Background(), roast.Request{Handle: "role", Event: "meetup", Scenario: &sc, Answers: []int{0}}, func(roast.Update) {}); err != nil {
+		t.Fatal(err)
+	}
+	select {
+	case e := <-got:
+		if e.Event != "meetup" || e.Scenario != "role" || len(e.Answers) != 1 || e.Answers[0].Title != "How do you start?" || e.Answers[0].Value != "Write code" {
+			t.Errorf("the entry should carry the event, scenario and each answer, got %+v", e)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("the roast was never sent to Strapi")
+	}
+}
+
+func TestAStrapiWithoutAnswersStillGetsTheRoast(t *testing.T) {
+	var sent []entry
+	strapi := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var body map[string]entry
+		json.NewDecoder(r.Body).Decode(&body)
+		sent = append(sent, body["data"])
+		switch e := body["data"]; {
+		case e.Scenario != "":
+			http.Error(w, `{"error":{"status":400,"name":"ValidationError","message":"Invalid key scenario"}}`, http.StatusBadRequest)
+		case e.Answers != nil:
+			http.Error(w, `{"error":{"status":400,"name":"ValidationError","message":"Invalid key answers"}}`, http.StatusBadRequest)
+		default:
+			w.WriteHeader(http.StatusCreated)
+		}
+	}))
+	defer strapi.Close()
+
+	archive{url: strapi.URL, token: "t"}.save(entry{Code: "abcde", Handle: "role", Scenario: "role", Answers: []roast.Finding{{Title: "Q", Value: "A"}}})
+	if len(sent) != 3 || sent[2].Scenario != "" || sent[2].Answers != nil || sent[2].Code != "abcde" {
+		t.Errorf("want the entry saved once both new fields are dropped, got %+v", sent)
 	}
 }
