@@ -69,3 +69,30 @@ func TestTheReceiptQRSaysItWasScannedFromPaper(t *testing.T) {
 		t.Errorf("the printed address should stay clean")
 	}
 }
+
+func TestAQuestionsReceiptPrintsUnderTheScenariosHeadings(t *testing.T) {
+	ev := event.Event{Scenarios: []event.Scenario{{
+		Key:    "role",
+		Name:   "Your role",
+		Result: event.Result{Title: "Role match", Verdict: "Our read", Actions: "Next step", Answers: "What you said"},
+	}}}
+	r := Roast{
+		Code: "abc12", Pack: Questions, Handle: "Your role", Scenario: "role",
+		Archetype: "Backend", Verdict: "You like the terminal.", Actions: []string{"See the roles."},
+		Answers: []Finding{{Title: "How do you start?", Value: "Write code"}},
+	}
+	var out strings.Builder
+	for _, ln := range r.Doc(ev, "001").Lines() {
+		out.WriteString(ln.Text + ln.Alt + "\n")
+	}
+	for _, want := range []string{"Role match", "Our read", "You like the terminal.", "Next step", "See the roles.", "What you said", "How do you start?", "Write code", "Backend"} {
+		if !strings.Contains(out.String(), want) {
+			t.Errorf("the receipt should say %q", want)
+		}
+	}
+	for _, roastOnly := range []string{"Damage report", "Roast severity", "Candidate"} {
+		if strings.Contains(out.String(), roastOnly) {
+			t.Errorf("a questions receipt should not print %q", roastOnly)
+		}
+	}
+}

@@ -34,6 +34,7 @@ func (s *Server) stand(mux *http.ServeMux) {
 	mux.HandleFunc("/qr", qr)
 	mux.HandleFunc("/kiosk", s.page)
 	mux.HandleFunc("/api/roast", s.audit)
+	mux.HandleFunc("/api/search", s.search)
 	mux.HandleFunc("/receipt.bin", s.receiptBytes)
 	mux.HandleFunc("/receipt/print", s.printReceipt)
 	mux.HandleFunc("/receipt/printed", s.receiptPrinted)
@@ -48,7 +49,13 @@ type kioskPage struct {
 	event.Event
 	Pack     roast.Pack
 	Headline string
+	Lede     string
+	Lang     string
 	TimeZone string
+	Snow     bool // the page still checks the season and reduced motion
+
+	// Asked is the scenario a questions stand runs; nil on any other pack.
+	Asked *event.Scenario
 }
 
 // stockHeadline is the event default. It names GitHub, so a stand set to
@@ -63,7 +70,16 @@ func (s *Server) page(w http.ResponseWriter, r *http.Request) {
 	if headline == stockHeadline {
 		headline = pack.Headline
 	}
-	if err := s.kiosk.Execute(w, kioskPage{Event: ev, Pack: pack, Headline: headline, TimeZone: s.st.config().Zone().String()}); err != nil {
+	page := kioskPage{Event: ev, Pack: pack, Headline: headline, Lede: pack.Lede, Lang: "en", TimeZone: s.st.config().Zone().String(), Snow: s.st.config().Snow != "off"}
+	if pack.Lookup == roast.LookupQuestions {
+		page.Headline = pack.Headline
+		page.Lede = "This event has no questions yet. Ask anyone at the stand."
+		if sc, ok := ev.Scenario(s.st.config().Scenario); ok {
+			page.Asked = &sc
+			page.Headline, page.Lede, page.Lang = sc.Headline, sc.Lede, sc.Lang
+		}
+	}
+	if err := s.kiosk.Execute(w, page); err != nil {
 		log.Printf("kiosk: %v", err)
 	}
 }
@@ -72,8 +88,26 @@ func (s *Server) page(w http.ResponseWriter, r *http.Request) {
 // lands, so the screen fills while the work is still going on rather than
 // holding a queue in front of a spinner.
 func (s *Server) audit(w http.ResponseWriter, r *http.Request) {
-	handle := strings.TrimSpace(r.URL.Query().Get("handle"))
-	if handle == "" {
+	req := roast.Request{
+		Handle:        strings.TrimSpace(r.URL.Query().Get("handle")),
+		Pack:          roast.PackFor(s.st.config().Pack).Key,
+		Terminal:      s.st.config().Terminal,
+		Offset:        standOffset(s.st.config().Zone()),
+		ModelProvider: s.st.config().ModelProvider,
+	}
+	ev := s.pick(r)
+	req.Event = ev.Code
+	if req.Pack == roast.Questions {
+		sc, ok := ev.Scenario(s.st.config().Scenario)
+		answers, err := parseAnswers(r.URL.Query().Get("answers"))
+		if !ok || err != nil {
+			http.Error(w, "missing scenario or answers", http.StatusBadRequest)
+			return
+		}
+		// The scenario's key stands in for a handle: there is no account.
+		req.Handle, req.Scenario, req.Answers = sc.Key, &sc, answers
+	}
+	if req.Handle == "" {
 		http.Error(w, "missing handle", http.StatusBadRequest)
 		return
 	}
@@ -87,7 +121,6 @@ func (s *Server) audit(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-cache")
 	w.Header().Set("Connection", "keep-alive")
 
-	ev := s.pick(r)
 	enc := json.NewEncoder(w)
 	emit := func(u roast.Update) {
 		fmt.Fprint(w, "data: ")
@@ -102,14 +135,7 @@ func (s *Server) audit(w http.ResponseWriter, r *http.Request) {
 		emit(roast.Update{Phase: roast.PhaseError, Error: errNotSetUp.Error()})
 		return
 	}
-	result, err := provider.Roast(r.Context(), roast.Request{
-		Handle:        handle,
-		Pack:          roast.PackFor(s.st.config().Pack).Key,
-		Event:         ev.Code,
-		Terminal:      s.st.config().Terminal,
-		Offset:        standOffset(s.st.config().Zone()),
-		ModelProvider: s.st.config().ModelProvider,
-	}, emit)
+	result, err := provider.Roast(r.Context(), req, emit)
 	if err != nil {
 		s.st.note("Last audit: " + err.Error())
 		emit(roast.Update{Phase: roast.PhaseError, Error: err.Error()})
@@ -119,6 +145,48 @@ func (s *Server) audit(w http.ResponseWriter, r *http.Request) {
 	// than the roast server's zone.
 	result.At = time.Now().In(s.st.config().Zone())
 	s.st.keep(result)
+}
+
+// search finds the people a visitor's name matches, for a pack that looks
+// people up by name. The reply is always JSON, an error included, so the page
+// can say what went wrong in the same place the faces would have been.
+func (s *Server) search(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Content-Type", "application/json")
+	reply := struct {
+		Candidates []roast.Candidate `json:"candidates"`
+		Error      string            `json:"error,omitempty"`
+	}{Candidates: []roast.Candidate{}}
+	defer func() { json.NewEncoder(w).Encode(reply) }()
+
+	query := strings.TrimSpace(r.URL.Query().Get("q"))
+	if query == "" {
+		reply.Error = "type a first and last name"
+		return
+	}
+	provider, err := s.source()
+	if err != nil {
+		s.st.note("Roast source: " + err.Error())
+		reply.Error = errNotSetUp.Error()
+		return
+	}
+	searcher, ok := provider.(roast.Searcher)
+	if !ok {
+		reply.Error = "this stand cannot search by name"
+		return
+	}
+	found, err := searcher.Search(r.Context(), roast.Search{
+		Query:    query,
+		Pack:     roast.PackFor(s.st.config().Pack).Key,
+		Terminal: s.st.config().Terminal,
+	})
+	if err != nil {
+		s.st.note("Last search: " + err.Error())
+		reply.Error = err.Error()
+		return
+	}
+	if found != nil {
+		reply.Candidates = found
+	}
 }
 
 // receiptBytes hands the raw job to a page printing over Web Serial.
@@ -196,6 +264,26 @@ func qr(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "image/png")
 	w.Header().Set("Cache-Control", "public, max-age=86400")
 	w.Write(png)
+}
+
+// parseAnswers reads the option picked for each question, as "0,2,1".
+func parseAnswers(v string) ([]int, error) {
+	if v == "" {
+		return nil, fmt.Errorf("no answers")
+	}
+	parts := strings.Split(v, ",")
+	if len(parts) > event.MaxQuestions {
+		return nil, fmt.Errorf("too many answers")
+	}
+	out := make([]int, len(parts))
+	for i, p := range parts {
+		n, err := strconv.Atoi(p)
+		if err != nil {
+			return nil, err
+		}
+		out[i] = n
+	}
+	return out, nil
 }
 
 func standOffset(zone *time.Location) int {

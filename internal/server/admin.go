@@ -36,6 +36,9 @@ type adminState struct {
 	Terminal      string              `json:"terminal"`
 	Pack          string              `json:"pack"`
 	Packs         []roast.Pack        `json:"packs"`
+	Scenario      string              `json:"scenario"`
+	Snow          string              `json:"snow"`
+	Scenarios     []scenarioChoice    `json:"scenarios"`
 	EventCode     string              `json:"event"`
 	Events        []event.Event       `json:"events"`
 	Printer       string              `json:"printer"`
@@ -55,6 +58,19 @@ type adminState struct {
 	Reprint       bool                `json:"canReprint"`
 	Platform      string              `json:"platform"`
 	Version       string              `json:"version"`
+}
+
+func snowSetting(v string) string {
+	if v == "off" {
+		return "off"
+	}
+	return "season"
+}
+
+// scenarioChoice is one of the event's scenarios, as the menu lists it.
+type scenarioChoice struct {
+	Key  string `json:"key"`
+	Name string `json:"name"`
 }
 
 func (s *Server) adminRoutes(mux *http.ServeMux) {
@@ -84,12 +100,21 @@ func (s *Server) adminState(w http.ResponseWriter, r *http.Request) {
 	_, spec := s.st.printer()
 	printed, lastErr, last := s.st.stats()
 	wifi, _ := netconf.Current()
+	ev := s.pick(r)
+	var choices []scenarioChoice
+	for _, sc := range ev.Scenarios {
+		choices = append(choices, scenarioChoice{Key: sc.Key, Name: sc.Name})
+	}
+	asked, _ := ev.Scenario(cfg.Scenario)
 
 	writeJSON(w, adminState{
 		Terminal:      cfg.Terminal,
 		Pack:          roast.PackFor(cfg.Pack).Key,
 		Packs:         roast.All(),
-		EventCode:     s.pick(r).Code,
+		Scenario:      asked.Key,
+		Snow:          snowSetting(cfg.Snow),
+		Scenarios:     choices,
+		EventCode:     ev.Code,
 		Events:        all(s.st.eventSet()),
 		Printer:       spec,
 		PrinterStatus: s.printerProblem(time.Now()),
@@ -120,6 +145,18 @@ func (s *Server) adminSettings(w http.ResponseWriter, r *http.Request) {
 	}
 	if v := r.FormValue("pack"); v != "" {
 		if err := s.st.setPack(v); err != nil {
+			http.Error(w, err.Error(), http.StatusBadRequest)
+			return
+		}
+	}
+	if v := r.FormValue("scenario"); v != "" {
+		if err := s.st.setScenario(v); err != nil {
+			http.Error(w, err.Error(), http.StatusInternalServerError)
+			return
+		}
+	}
+	if v := r.FormValue("snow"); v != "" {
+		if err := s.st.setSnow(v); err != nil {
 			http.Error(w, err.Error(), http.StatusBadRequest)
 			return
 		}
@@ -192,6 +229,16 @@ func (s *Server) problemList() []string {
 	}
 	if _, err := s.source(); err != nil {
 		out = append(out, err.Error())
+	}
+	if roast.PackFor(s.st.config().Pack).Key == roast.Questions {
+		set := s.st.eventSet()
+		ev, ok := set.Get(s.st.config().Event)
+		if !ok {
+			ev = set.First()
+		}
+		if len(ev.Scenarios) == 0 {
+			out = append(out, "This event has no questions yet. Add scenarios to its event file, or pick another event.")
+		}
 	}
 	if note := networkNotes[s.network()]; note != "" {
 		out = append(out, note)

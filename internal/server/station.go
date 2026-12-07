@@ -89,6 +89,32 @@ func (s *station) setPack(v string) error {
 	return config.Save(path, saved)
 }
 
+// setScenario is the hidden menu's choice of questions. Any key is kept: an
+// event without it falls back to its first scenario.
+func (s *station) setScenario(v string) error {
+	s.mu.Lock()
+	s.cfg.Scenario, s.saved.Scenario = v, v
+	saved, path := s.saved, s.path
+	s.mu.Unlock()
+	return config.Save(path, saved)
+}
+
+// setSnow is the hidden menu's snow switch: "season" snows from 25 November
+// to 10 January, "off" never does.
+func (s *station) setSnow(v string) error {
+	if v != "season" && v != "off" {
+		return fmt.Errorf("snow is season or off")
+	}
+	if v == "season" {
+		v = ""
+	}
+	s.mu.Lock()
+	s.cfg.Snow, s.saved.Snow = v, v
+	saved, path := s.saved, s.path
+	s.mu.Unlock()
+	return config.Save(path, saved)
+}
+
 // settingsReadable is false for a file that exists and will not parse. A
 // missing file is fine: the stand runs on defaults until something is saved.
 func (s *station) settingsReadable() bool {

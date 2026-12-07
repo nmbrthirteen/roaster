@@ -45,6 +45,10 @@ type entry struct {
 	Exhibit   *roast.Item     `json:"exhibit,omitempty"`
 	Heat      [][7]int        `json:"heat,omitempty"`
 	Feed      []roast.Item    `json:"feed,omitempty"`
+
+	// A questions roast: the scenario asked and each question with its answer.
+	Scenario string          `json:"scenario,omitempty"`
+	Answers  []roast.Finding `json:"answers,omitempty"`
 }
 
 func (a archive) Roast(ctx context.Context, req roast.Request, emit func(roast.Update)) (roast.Roast, error) {
@@ -62,10 +66,19 @@ func (a archive) Roast(ctx context.Context, req roast.Request, emit func(roast.U
 		Code: r.Code, Handle: r.Handle, Pack: r.Pack, Event: req.Event, Terminal: req.Terminal,
 		Score: r.Score, ScoreTag: r.ScoreTag, Archetype: r.Archetype, Verdict: r.Verdict, Metrics: r.Metrics,
 		Actions: r.Actions, Strengths: r.Strengths, Findings: r.Findings, Habits: r.Habits, Story: r.Story,
-		Exhibit: r.Exhibit, Heat: r.Heat, Feed: feed,
+		Exhibit: r.Exhibit, Heat: r.Heat, Feed: feed, Scenario: r.Scenario, Answers: r.Answers,
 	}
 	a.bg.run(func() { a.save(e) })
 	return r, nil
+}
+
+// Search passes straight through: a search is not a roast, so nothing is saved.
+func (a archive) Search(ctx context.Context, s roast.Search) ([]roast.Candidate, error) {
+	searcher, ok := a.next.(roast.Searcher)
+	if !ok {
+		return nil, fmt.Errorf("this roast service cannot search by name")
+	}
+	return searcher.Search(ctx, s)
 }
 
 func (a archive) save(e entry) {
@@ -73,10 +86,13 @@ func (a archive) save(e entry) {
 	defer cancel()
 
 	status, reply, err := a.post(ctx, e)
-	if err == nil && status == http.StatusBadRequest && e.Archetype != "" && strings.Contains(reply, "archetype") {
-		slog.Warn("archive", "code", e.Code, "err", "Strapi has no archetype field; saved without it")
-		e.Archetype = ""
-		status, _, err = a.post(ctx, e)
+	for err == nil && status == http.StatusBadRequest {
+		field := dropNewer(&e, reply)
+		if field == "" {
+			break
+		}
+		slog.Warn("archive", "code", e.Code, "err", "Strapi has no "+field+" field; saved without it")
+		status, reply, err = a.post(ctx, e)
 	}
 	if err != nil {
 		slog.Error("archive", "code", e.Code, "err", err)
@@ -87,6 +103,26 @@ func (a archive) save(e entry) {
 		return
 	}
 	slog.Info("archive", "code", e.Code)
+}
+
+// dropNewer clears the field Strapi refused, when it is one added after the
+// first roast entry. A Strapi deployed behind roastd refuses a whole entry over
+// one unknown key, and a roast saved without it beats a roast not saved. It
+// names the field it cleared, or nothing when the refusal was about something
+// else.
+func dropNewer(e *entry, reply string) string {
+	switch {
+	case e.Archetype != "" && strings.Contains(reply, "archetype"):
+		e.Archetype = ""
+		return "archetype"
+	case e.Scenario != "" && strings.Contains(reply, "scenario"):
+		e.Scenario = ""
+		return "scenario"
+	case e.Answers != nil && strings.Contains(reply, "answers"):
+		e.Answers = nil
+		return "answers"
+	}
+	return ""
 }
 
 func (a archive) post(ctx context.Context, e entry) (int, string, error) {

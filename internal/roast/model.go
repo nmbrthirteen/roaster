@@ -34,6 +34,10 @@ type Item struct {
 type Section struct {
 	Cmd   string   `json:"cmd"`
 	Lines []string `json:"lines"`
+
+	// Marks are the phrases in Lines a visual reading singles out: the
+	// buzzwords in an About, the skills no job backs up.
+	Marks []string `json:"marks,omitempty"`
 }
 
 type Roast struct {
@@ -72,4 +76,9 @@ type Roast struct {
 	Heat [][7]int `json:"heat,omitempty"`
 
 	Hiring string `json:"hiring"` // stub line, filled from open vacancies
+
+	// Scenario is the key of the questions a questions-pack roast answered,
+	// and Answers each question with the option picked.
+	Scenario string    `json:"scenario,omitempty"`
+	Answers  []Finding `json:"answers,omitempty"`
 }
