@@ -31,11 +31,11 @@ import (
 const repo = "nmbrthirteen/roaster"
 
 // signingPublicKey is the base64 of the 32-byte ed25519 public key that
-// verifies SHA256SUMS.sig. The author must fill it in with the public half of
-// the key stored as the UPDATE_SIGNING_KEY secret (see release.yml). While it
-// is empty every update is refused, because an unsigned checksum file proves
-// nothing about who published the binaries it lists.
-var signingPublicKey = ""
+// verifies SHA256SUMS.sig: the public half of the key stored as the
+// UPDATE_SIGNING_KEY secret (see release.yml). An empty or wrong key refuses
+// every update, because an unsigned checksum file proves nothing about who
+// published the binaries it lists.
+var signingPublicKey = "N5a3jWIl/SadI0tqocIFQdxnaMPzRWj1y41M3BzVaDQ="
 
 // apiBase is a var so a test can point it at an httptest server instead of
 // the real GitHub API.
