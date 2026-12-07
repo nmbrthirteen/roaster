@@ -35,12 +35,14 @@ type Options struct {
 	Path     string         // the settings file
 	Provider roast.Provider // set by tests; a stand builds its own from the settings
 	Assets   receipt.Assets
+	Events   string // where Refresh events lists event files; empty is event.Source
 }
 
 type Server struct {
 	st       *station
 	provider roast.Provider
 	assets   receipt.Assets
+	events   string
 	started  time.Time
 	netState atomic.Pointer[string]
 	queued   atomic.Int64 // when the print queue was first seen holding a job, in Unix nanoseconds
@@ -79,6 +81,7 @@ func New(o Options) (*Server, error) {
 		},
 		provider: o.Provider,
 		assets:   o.Assets,
+		events:   o.Events,
 		started:  time.Now(),
 		now:      time.Now,
 		pinFails: map[string]*pinRecord{},

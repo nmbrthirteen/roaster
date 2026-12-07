@@ -149,15 +149,11 @@ func (s *Set) read(fsys fs.FS, dir string) error {
 			s.Skipped = append(s.Skipped, fmt.Sprintf("%s: %v", e.Name(), err))
 			continue
 		}
-		var ev Event
-		if err := json.Unmarshal(raw, &ev); err != nil {
+		ev, err := decode(e.Name(), raw)
+		if err != nil {
 			s.Skipped = append(s.Skipped, fmt.Sprintf("%s: %v", e.Name(), err))
 			continue
 		}
-		if ev.Code == "" {
-			ev.Code = strings.TrimSuffix(e.Name(), ".json")
-		}
-		ev.Normalise()
 		ev.Scenarios = s.runnable(e.Name(), ev.Scenarios)
 		if _, seen := s.byCode[ev.Code]; !seen {
 			s.order = append(s.order, ev.Code)
@@ -165,6 +161,19 @@ func (s *Set) read(fsys fs.FS, dir string) error {
 		s.byCode[ev.Code] = ev // a file on disk overrides the embedded default
 	}
 	return nil
+}
+
+// decode reads one event file. A file with no code takes its name as one.
+func decode(name string, raw []byte) (Event, error) {
+	var ev Event
+	if err := json.Unmarshal(raw, &ev); err != nil {
+		return Event{}, err
+	}
+	if ev.Code == "" {
+		ev.Code = strings.TrimSuffix(name, ".json")
+	}
+	ev.Normalise()
+	return ev, nil
 }
 
 // runnable keeps the scenarios that pass Check. A broken scenario is named in
