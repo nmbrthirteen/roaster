@@ -1938,14 +1938,21 @@
         await serial.write(new Uint8Array(await res.arrayBuffer()));
         reportPrinted(roast.code);
       } else {
-        // The stand waits up to 15 seconds for the printer to take the job,
-        // so 30 is a stand that has stopped answering.
-        const res = await fetch('/receipt/print', {
-          method: 'POST',
-          body: new URLSearchParams({ code: roast.code }),
-          signal: AbortSignal.timeout(30000),
-        });
-        if (!res.ok) throw new Error(await res.text());
+        // 30 seconds is a stand that has stopped answering. A plain timer,
+        // because a locked kiosk's WebView2 can predate AbortSignal.timeout,
+        // and calling it there threw before any receipt was sent.
+        const giveUp = new AbortController();
+        const timer = setTimeout(() => giveUp.abort(), 30000);
+        try {
+          const res = await fetch('/receipt/print', {
+            method: 'POST',
+            body: new URLSearchParams({ code: roast.code }),
+            signal: giveUp.signal,
+          });
+          if (!res.ok) throw new Error(await res.text());
+        } finally {
+          clearTimeout(timer);
+        }
       }
       e.target.dataset.state = 'done';
       e.target.removeAttribute('aria-busy');
@@ -1959,9 +1966,13 @@
       e.target.removeAttribute('aria-busy');
       e.target.disabled = false;
       e.target.textContent = t.retry;
-      // The cause is for the operator, and the hidden menu shows it. The
-      // visitor gets what to do now.
+      // The visitor gets what to do now. The cause goes to the hidden menu's
+      // last error, so a failure on this side of the stand is never silent.
       $('note').textContent = t.printFailed;
+      fetch('/receipt/failed', {
+        method: 'POST',
+        body: new URLSearchParams({ reason: String((err && err.message) || err).slice(0, 200) }),
+      }).catch(() => {});
     }
   });
 

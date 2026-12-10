@@ -413,3 +413,21 @@ func TestRefreshEventsPullsNewQuestionsOntoTheStand(t *testing.T) {
 		t.Errorf("the stand should run the pulled event at once, got %+v", ev)
 	}
 }
+
+// A print that fails on the page, before or after reaching the server, still
+// shows its reason in the hidden menu.
+func TestAPrintFailedOnThePageReachesTheMenu(t *testing.T) {
+	s := testStation(t)
+	h := s.Handler()
+	req := httptest.NewRequest(http.MethodPost, "/receipt/failed", strings.NewReader("reason=AbortSignal.timeout is not a function"))
+	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	w := httptest.NewRecorder()
+	h.ServeHTTP(w, req)
+	if w.Code != http.StatusNoContent {
+		t.Fatalf("got %d", w.Code)
+	}
+	_, last, _ := s.st.stats()
+	if !strings.Contains(last, "AbortSignal.timeout is not a function") || !s.st.lastPrintFailed() {
+		t.Errorf("the menu should show the page's reason, got %q", last)
+	}
+}
