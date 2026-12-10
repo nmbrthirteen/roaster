@@ -144,3 +144,30 @@ func TestAShortQuestionsReceiptLeavesTheAnswersToThePage(t *testing.T) {
 		t.Errorf("the short receipt runs %d lines, the full one %d", n, m)
 	}
 }
+
+// Only the short questions receipt cuts tight under its last line; a roast
+// keeps the blank feed before the cut it has always had.
+func TestOnlyTheShortQuestionsReceiptCutsTight(t *testing.T) {
+	feedBeforeCut := func(d *receipt.Doc) int {
+		ls := d.Lines()
+		last := ls[len(ls)-1]
+		if !last.Cut {
+			t.Fatal("a receipt should end on its cut")
+		}
+		return last.Feed
+	}
+	sc := event.Scenario{Key: "role", Result: event.Result{Receipt: event.ReceiptShort}}
+	short := Roast{Code: "abc12", Pack: Questions, Scenario: "role", Verdict: "v"}.Doc(event.Event{Scenarios: []event.Scenario{sc}}, "001")
+	if n := feedBeforeCut(short); n != 0 {
+		t.Errorf("the short receipt feeds %d lines before its cut, want none", n)
+	}
+	full := sc
+	full.Result.Receipt = event.ReceiptFull
+	long := Roast{Code: "abc12", Pack: Questions, Scenario: "role", Verdict: "v"}.Doc(event.Event{Scenarios: []event.Scenario{full}}, "001")
+	if n := feedBeforeCut(long); n != 5 {
+		t.Errorf("the full questions receipt feeds %d lines before its cut, want 5", n)
+	}
+	if n := feedBeforeCut(Roast{Code: "abc12", Pack: GitHub, Verdict: "v"}.Doc(event.Event{}, "001")); n != 5 {
+		t.Errorf("a GitHub roast feeds %d lines before its cut, want 5", n)
+	}
+}

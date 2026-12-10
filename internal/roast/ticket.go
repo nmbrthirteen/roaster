@@ -237,7 +237,7 @@ func (r Roast) compactStub(d *receipt.Doc, ev event.Event) {
 		receipt.QR{Data: share + "?s=receipt", Size: 4},
 		receipt.Text{Value: ev.Receipt.CTA, Style: center},
 		receipt.Text{Value: trimScheme(share), Style: center},
-		receipt.Cut{},
+		receipt.Cut{Tight: true},
 	)
 }
 
