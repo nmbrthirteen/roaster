@@ -237,7 +237,14 @@ type Feed struct{ Lines int }
 
 func (f Feed) lines() []Line { return []Line{{Feed: f.Lines}} }
 
-// Cut feeds clear of the cutter blade and partial-cuts the paper.
-type Cut struct{}
+// Cut feeds clear of the cutter blade and partial-cuts the paper. Tight
+// skips the blank lines before it: the cut command already feeds the last
+// printed line to the blade, so the cut lands right under it.
+type Cut struct{ Tight bool }
 
-func (Cut) lines() []Line { return []Line{{Feed: 5, Cut: true}} }
+func (c Cut) lines() []Line {
+	if c.Tight {
+		return []Line{{Cut: true}}
+	}
+	return []Line{{Feed: 5, Cut: true}}
+}

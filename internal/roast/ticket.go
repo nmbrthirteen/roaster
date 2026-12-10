@@ -161,7 +161,7 @@ func (r Roast) brief(ev event.Event, sc event.Scenario, title, terminal string) 
 	if len(r.Actions) > 0 {
 		d.Add(gap, receipt.Section{Label: sc.Result.Actions}, receipt.Para{Value: r.Actions[0], Mark: "[ ] "})
 	}
-	r.stub(d, ev)
+	r.compactStub(d, ev)
 	return d
 }
 
@@ -214,6 +214,31 @@ func (r Roast) stub(d *receipt.Doc, ev event.Event) {
 		d.Add(receipt.Text{Value: hiring, Style: center})
 	}
 	d.Add(receipt.Cut{})
+}
+
+// compactStub is the stub for the short receipt: the hiring lines under the
+// tear line, then the QR and link last, at the foot of the paper, with single
+// feeds between them and a smaller code a phone still reads.
+func (r Roast) compactStub(d *receipt.Doc, ev event.Event) {
+	share := ev.ShareURL(r.Code)
+	d.Add(receipt.Feed{Lines: 3}, receipt.Tear{})
+	if ev.Receipt.Stub != "" {
+		d.Add(receipt.Text{Value: ev.Receipt.Stub, Style: bold})
+	}
+	hiring := r.Hiring
+	if hiring == "" {
+		hiring = ev.Receipt.Hiring
+	}
+	if hiring != "" {
+		d.Add(receipt.Text{Value: hiring, Style: center})
+	}
+	d.Add(
+		gap,
+		receipt.QR{Data: share + "?s=receipt", Size: 4},
+		receipt.Text{Value: ev.Receipt.CTA, Style: center},
+		receipt.Text{Value: trimScheme(share), Style: center},
+		receipt.Cut{Tight: true},
+	)
 }
 
 // An empty calendar still prints its grid. The page of blank days is the joke.
