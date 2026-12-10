@@ -117,7 +117,7 @@ func main() {
 	var router roast.Provider = packs
 	var printed func(string)
 	if cfg.strapiURL != "" && cfg.strapiToken != "" {
-		saved := archive{next: router, url: cfg.strapiURL, token: cfg.strapiToken, bg: bg}
+		saved := archive{next: router, url: cfg.strapiURL, token: cfg.strapiToken, bg: bg, sent: &sentEvents{}}
 		router, printed = saved, saved.markPrinted
 	} else {
 		slog.Warn("STRAPI_URL or STRAPI_TOKEN is not set; roasts will not be saved and share links will not open")

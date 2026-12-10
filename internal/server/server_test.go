@@ -313,6 +313,51 @@ func TestAQuestionsStandAsksTheEventsScenario(t *testing.T) {
 	}
 }
 
+// A scenario with a pool scores the questions the visitor drew, in the order
+// they were shown, and refuses picks that do not fit the pool.
+func TestAPoolStandScoresTheQuestionsTheVisitorDrew(t *testing.T) {
+	dir := t.TempDir()
+	raw := `{"code":"meetup","name":"Meetup","scenarios":[{"key":"pool","lang":"en","ask":2,
+		"questions":[
+			{"text":"One?","options":[{"text":"a","points":{"x":1}},{"text":"b","points":{"y":1}}]},
+			{"text":"Two?","options":[{"text":"a","points":{"x":1}},{"text":"b","points":{"y":1}}]},
+			{"text":"Three?","options":[{"text":"a","points":{"x":5}},{"text":"b","points":{"y":5}}]}],
+		"outcomes":[{"key":"x","label":"Ex","verdict":"X."},{"key":"y","label":"Why","verdict":"Y."}]}]}`
+	if err := os.WriteFile(filepath.Join(dir, "meetup.json"), []byte(raw), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	cfg := config.Defaults()
+	cfg.EventsDir, cfg.Event, cfg.Pack, cfg.Printer, cfg.Provider = dir, "meetup", roast.Questions, "", "demo"
+	s, err := New(Options{Config: cfg, Saved: cfg, Path: filepath.Join(t.TempDir(), "roaster.json")})
+	if err != nil {
+		t.Fatal(err)
+	}
+	h := s.Handler()
+
+	// Three? weighs 5, so its answer decides the outcome only if the draw
+	// put it first.
+	w := get(t, h, "/api/roast?questions=2,0&answers=1,0")
+	body := w.Body.String()
+	if !strings.Contains(body, `"phase":"done"`) || !strings.Contains(body, `"Why"`) || !strings.Contains(body, "Three?") {
+		t.Fatalf("the drawn answers should land on Why and list Three?, got %s", body)
+	}
+	if strings.Contains(body, "Two?") {
+		t.Errorf("a question the visitor never saw is on the result: %s", body)
+	}
+
+	for _, bad := range []string{
+		"/api/roast?answers=0,0",
+		"/api/roast?questions=0&answers=0",
+		"/api/roast?questions=1,1&answers=0,0",
+		"/api/roast?questions=0,3&answers=0,0",
+		"/api/roast?questions=x,1&answers=0,0",
+	} {
+		if w := get(t, h, bad); w.Code == http.StatusOK && !strings.Contains(w.Body.String(), `"phase":"error"`) {
+			t.Errorf("%s should be refused, got %d %s", bad, w.Code, w.Body.String())
+		}
+	}
+}
+
 // Snow is on until the hidden menu turns it off, and the switch sticks.
 func TestTheMenuTurnsTheSnowOff(t *testing.T) {
 	h := testServer(t)

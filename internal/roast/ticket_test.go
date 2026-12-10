@@ -96,3 +96,51 @@ func TestAQuestionsReceiptPrintsUnderTheScenariosHeadings(t *testing.T) {
 		}
 	}
 }
+
+// A scenario switched to the short receipt prints the result and the QR, and
+// leaves the answers and every line past the first strength and action to the
+// share page.
+func TestAShortQuestionsReceiptLeavesTheAnswersToThePage(t *testing.T) {
+	sc := event.Scenario{
+		Key:    "role",
+		Name:   "Your role",
+		Result: event.Result{Title: "Role match", Strengths: "Good at", Actions: "Next step", Answers: "What you said"},
+	}
+	r := Roast{
+		Code: "abc12", Pack: Questions, Handle: "Your role", Scenario: "role", At: time.Date(2026, 12, 10, 16, 0, 0, 0, time.UTC),
+		Archetype: "Backend", Verdict: "You like the terminal.",
+		Strengths: []string{"Reads logs.", "Writes tests."},
+		Actions:   []string{"See the roles.", "Apply today."},
+		Answers:   []Finding{{Title: "How do you start?", Value: "Write code"}},
+	}
+	lines := func(receipt string) (string, int) {
+		s := sc
+		s.Result.Receipt = receipt
+		var out strings.Builder
+		ls := r.Doc(event.Event{Scenarios: []event.Scenario{s}}, "001").Lines()
+		for _, ln := range ls {
+			out.WriteString(ln.Text + ln.Alt + "\n")
+		}
+		return out.String(), len(ls)
+	}
+
+	short, n := lines(event.ReceiptShort)
+	for _, want := range []string{"Role match", "#001", "10 Dec 2026", "Backend", "You like the terminal.", "Good at", "Reads logs.", "Next step", "See the roles.", "abc12"} {
+		if !strings.Contains(short, want) {
+			t.Errorf("the short receipt should say %q", want)
+		}
+	}
+	for _, gone := range []string{"What you said", "How do you start?", "Write code", "Writes tests.", "Apply today."} {
+		if strings.Contains(short, gone) {
+			t.Errorf("the short receipt should leave %q to the page", gone)
+		}
+	}
+
+	full, m := lines("")
+	if !strings.Contains(full, "How do you start?") || !strings.Contains(full, "Apply today.") {
+		t.Errorf("a scenario with no receipt setting should still print in full:\n%s", full)
+	}
+	if n >= m {
+		t.Errorf("the short receipt runs %d lines, the full one %d", n, m)
+	}
+}

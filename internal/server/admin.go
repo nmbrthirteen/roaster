@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log"
 	"net/http"
 	"os"
 	"os/exec"
@@ -450,11 +451,8 @@ func (s *Server) adminUpdateApply(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if res.NeedsReboot {
-		if err := shutdown("/r"); err != nil {
-			http.Error(w, err.Error(), http.StatusInternalServerError)
-			return
-		}
 		fmt.Fprintf(w, "Updated to %s. Rebooting.", res.Version)
+		go rebootSoon()
 		return
 	}
 	fmt.Fprintf(w, "Updated to %s. Restarting.", res.Version)
@@ -465,6 +463,18 @@ func (s *Server) adminUpdateApply(w http.ResponseWriter, r *http.Request) {
 // launcher restarts it, which is the point.
 func exitSoon() {
 	time.Sleep(400 * time.Millisecond)
+	os.Exit(0)
+}
+
+// rebootSoon waits for the same reason. Rebooting first closed the window
+// before the reply landed, so a good install read as a failed one. A reboot
+// that will not start still restarts the server onto the new build; the new
+// window waits for the next reboot.
+func rebootSoon() {
+	time.Sleep(400 * time.Millisecond)
+	if err := shutdown("/r"); err != nil {
+		log.Printf("update installed, reboot failed: %v; restarting the server only", err)
+	}
 	os.Exit(0)
 }
 

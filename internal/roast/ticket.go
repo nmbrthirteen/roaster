@@ -93,6 +93,9 @@ func (r Roast) answered(ev event.Event, terminal string) *receipt.Doc {
 	if title == "" {
 		title = ev.Receipt.Title
 	}
+	if sc.Result.Receipt == event.ReceiptShort {
+		return r.brief(ev, sc, title, terminal)
+	}
 	heavy := receipt.Rule{Char: ev.HeavyRuleChar()}
 	d := masthead(ev, title, terminal)
 	d.Add(
@@ -126,6 +129,37 @@ func (r Roast) answered(ev event.Event, terminal string) *receipt.Doc {
 		for _, a := range r.Answers {
 			d.Add(gap, receipt.Para{Value: a.Title}, receipt.Para{Value: a.Value, Mark: "> "})
 		}
+	}
+	r.stub(d, ev)
+	return d
+}
+
+// brief is the short questions receipt: the result and the way to the share
+// page, which keeps the answers. One strength and one action make the cut, and
+// the date shares the terminal's line.
+func (r Roast) brief(ev event.Event, sc event.Scenario, title, terminal string) *receipt.Doc {
+	d := &receipt.Doc{}
+	head := receipt.Style{Align: receipt.AlignCenter, Bold: true, Double: true}
+	if len([]rune(title)) > receipt.Width()/2 {
+		head = receipt.Style{Align: receipt.AlignCenter, Bold: true, Tall: true}
+	}
+	d.Add(
+		gap,
+		receipt.Image{Name: ev.Receipt.Logo},
+		gap,
+		receipt.Text{Value: title, Style: head, Bleed: true},
+		receipt.Text{Value: fmt.Sprintf("#%s  |  %s", terminal, r.At.Format("2 Jan 2006, 15:04")), Style: center},
+		receipt.Rule{Char: ev.HeavyRuleChar()},
+	)
+	if r.Archetype != "" {
+		d.Add(gap, receipt.Text{Value: r.Archetype, Style: receipt.Style{Align: receipt.AlignCenter, Bold: true, Tall: true}})
+	}
+	d.Add(gap, receipt.Para{Value: "“" + r.Verdict + "”"})
+	if len(r.Strengths) > 0 {
+		d.Add(gap, receipt.Section{Label: sc.Result.Strengths}, receipt.Para{Value: r.Strengths[0], Mark: "+ "})
+	}
+	if len(r.Actions) > 0 {
+		d.Add(gap, receipt.Section{Label: sc.Result.Actions}, receipt.Para{Value: r.Actions[0], Mark: "[ ] "})
 	}
 	r.stub(d, ev)
 	return d

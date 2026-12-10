@@ -19,6 +19,14 @@ type Scenario struct {
 	Lede     string `json:"lede"`     // under it
 	Start    string `json:"start"`    // the start button
 
+	// Waiting are the lines the wait screen cycles through while the result
+	// is written. Empty uses the stand's own, in the scenario's language.
+	Waiting []string `json:"waiting,omitempty"`
+
+	// Ask is how many questions each visitor gets, drawn at random from
+	// Questions on every start. Zero asks every question, in order.
+	Ask int `json:"ask,omitempty"`
+
 	// Intent says what the questions are about, for whoever writes the result.
 	Intent string `json:"intent"`
 
@@ -36,6 +44,11 @@ type Result struct {
 	// Voice is the instruction the model writes in: the tone, who is talking,
 	// what the result is for. Only WriterModel reads it.
 	Voice string `json:"voice,omitempty"`
+
+	// Receipt is ReceiptFull to print every answer under the result, or
+	// ReceiptShort to print the result alone and leave the answers to the
+	// share page. Empty is full.
+	Receipt string `json:"receipt,omitempty"`
 
 	Title     string `json:"title,omitempty"`     // receipt masthead; empty keeps the event's
 	Verdict   string `json:"verdict,omitempty"`   // heading over the verdict
@@ -70,12 +83,18 @@ const (
 	WriterOutcomes = "outcomes"
 	WriterModel    = "model"
 
+	ReceiptFull  = "full"
+	ReceiptShort = "short"
+
 	// Bounds keep a scenario on one screen per question and inside the roast
 	// service's request limit.
 	MaxQuestions = 12
 	MaxOptions   = 6
-	maxText      = 240
-	maxLines     = 5
+	// maxPool caps the questions a scenario that draws can hold. Only the
+	// drawn ones go to the roast service, so only MaxQuestions bounds a request.
+	maxPool  = 60
+	maxText  = 240
+	maxLines = 5
 )
 
 // Normalise fills what a hand-written scenario left out.
@@ -94,6 +113,9 @@ func (sc *Scenario) Normalise() {
 	}
 	if sc.Result.Writer == "" {
 		sc.Result.Writer = WriterOutcomes
+	}
+	if sc.Result.Receipt == "" {
+		sc.Result.Receipt = ReceiptFull
 	}
 	r := &sc.Result
 	r.Verdict = or(r.Verdict, "The verdict")
@@ -125,8 +147,28 @@ func (sc Scenario) Check() error {
 	if sc.Result.Writer == WriterModel && strings.TrimSpace(sc.Result.Voice) == "" {
 		return fmt.Errorf("scenario %s: a model writer needs a voice", sc.Key)
 	}
-	if n := len(sc.Questions); n == 0 || n > MaxQuestions {
-		return fmt.Errorf("scenario %s: needs 1 to %d questions, has %d", sc.Key, MaxQuestions, n)
+	if sc.Result.Receipt != ReceiptFull && sc.Result.Receipt != ReceiptShort {
+		return fmt.Errorf("scenario %s: result receipt must be %q or %q", sc.Key, ReceiptFull, ReceiptShort)
+	}
+	if len(sc.Waiting) > maxLines*2 {
+		return fmt.Errorf("scenario %s: at most %d waiting lines", sc.Key, maxLines*2)
+	}
+	for _, l := range sc.Waiting {
+		if strings.TrimSpace(l) == "" || utf8.RuneCountInString(l) > maxText {
+			return fmt.Errorf("scenario %s: every waiting line needs text of at most %d characters", sc.Key, maxText)
+		}
+	}
+	if sc.Ask == 0 {
+		if n := len(sc.Questions); n == 0 || n > MaxQuestions {
+			return fmt.Errorf("scenario %s: needs 1 to %d questions, has %d", sc.Key, MaxQuestions, n)
+		}
+	} else {
+		if sc.Ask < 0 || sc.Ask > MaxQuestions {
+			return fmt.Errorf("scenario %s: ask must be 1 to %d, not %d", sc.Key, MaxQuestions, sc.Ask)
+		}
+		if n := len(sc.Questions); n < sc.Ask || n > maxPool {
+			return fmt.Errorf("scenario %s: asks %d, so needs %d to %d questions, has %d", sc.Key, sc.Ask, sc.Ask, maxPool, n)
+		}
 	}
 	if len(sc.Outcomes) == 0 {
 		return fmt.Errorf("scenario %s: needs at least one outcome", sc.Key)
@@ -168,6 +210,33 @@ func (sc Scenario) Check() error {
 		}
 	}
 	return nil
+}
+
+// Draw is the scenario as one visitor saw it: the questions at picks, in that
+// order. A scenario that asks every question takes no picks and comes back as
+// it is. What Draw returns asks every question, so the roast service checks
+// and scores it with no idea there was a pool.
+func (sc Scenario) Draw(picks []int) (Scenario, error) {
+	if sc.Ask == 0 {
+		if len(picks) != 0 {
+			return Scenario{}, fmt.Errorf("scenario %s asks every question in order", sc.Key)
+		}
+		return sc, nil
+	}
+	if len(picks) != sc.Ask {
+		return Scenario{}, fmt.Errorf("scenario %s asks %d questions, got %d", sc.Key, sc.Ask, len(picks))
+	}
+	seen := map[int]bool{}
+	drawn := make([]Question, len(picks))
+	for i, p := range picks {
+		if p < 0 || p >= len(sc.Questions) || seen[p] {
+			return Scenario{}, fmt.Errorf("scenario %s has no question %d to ask, or asked it twice", sc.Key, p+1)
+		}
+		seen[p] = true
+		drawn[i] = sc.Questions[p]
+	}
+	sc.Questions, sc.Ask = drawn, 0
+	return sc, nil
 }
 
 // Answered checks a visitor's answers against the questions: one per
