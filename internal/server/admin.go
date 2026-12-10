@@ -381,12 +381,21 @@ func (s *Server) power(w http.ResponseWriter, flag, message string) {
 
 // shutdown is the one place that calls Windows' own shutdown.exe, so a
 // reboot asked for through the Power section and one forced by installing
-// kiosk.exe run the same command.
+// kiosk.exe run the same command. It waits for shutdown.exe's answer, which
+// comes at once: a kiosk account Windows will not let reboot gets "Access is
+// denied" back, where starting it and walking away reported success.
 func shutdown(flag string) error {
 	if runtime.GOOS != "windows" {
 		return errNotWindows
 	}
-	return exec.Command("shutdown", flag, "/t", "0").Start()
+	out, err := exec.Command("shutdown", flag, "/t", "0").CombinedOutput()
+	if err != nil {
+		if msg := strings.TrimSpace(string(out)); msg != "" {
+			return fmt.Errorf("Windows refused: %s", msg)
+		}
+		return fmt.Errorf("Windows refused: %w", err)
+	}
+	return nil
 }
 
 // adminUpdate answers to both a GET, checking for a release, and a POST,
@@ -468,8 +477,8 @@ func exitSoon() {
 
 // rebootSoon waits for the same reason. Rebooting first closed the window
 // before the reply landed, so a good install read as a failed one. A reboot
-// that will not start still restarts the server onto the new build; the new
-// window waits for the next reboot.
+// Windows refuses still restarts the server onto the new build, so the menu
+// shows the new version; the new window waits for the next reboot.
 func rebootSoon() {
 	time.Sleep(400 * time.Millisecond)
 	if err := shutdown("/r"); err != nil {

@@ -101,3 +101,21 @@ func TestFontModeStillSendsCharacters(t *testing.T) {
 		t.Error("the calendar is a graphic and should still go as a raster")
 	}
 }
+
+func TestFontModeDrawsALineItsFontCannotSet(t *testing.T) {
+	SetTextAsImage(false)
+	defer SetTextAsImage(true)
+
+	d := &Doc{}
+	d.Add(Text{Value: "hello"}, Text{Value: "შერეკილობის ცნობა"})
+	job := d.ESCPOS(nil)
+	if !bytes.Contains(job, []byte("hello")) {
+		t.Error("a Latin line should still go as characters")
+	}
+	if bytes.Contains(job, []byte("?????")) {
+		t.Error("a Georgian line went to the printer's font as question marks")
+	}
+	if !bytes.Contains(job, []byte{gs, 'v', '0', 0}) {
+		t.Error("a Georgian line should go as a raster")
+	}
+}

@@ -86,7 +86,9 @@ func (d *Doc) walk(assets Assets, s sink, drawn bool) {
 			}
 		case ln.Bitmap != nil:
 			add(*ln.Bitmap)
-		case ln.Text != "" && drawn:
+		case ln.Text != "" && (drawn || !inCodePage(ln.Text)):
+			// A line the printer's font cannot set, Georgian among them, is
+			// drawn even in font mode rather than printed as question marks.
 			add(drawText(ln))
 		case ln.Text != "":
 			flush()

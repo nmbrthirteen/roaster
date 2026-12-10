@@ -8,6 +8,16 @@ var cp437 = map[rune]byte{
 	'±': 0xF1, '“': '"', '”': '"', '‘': '\'', '’': '\'',
 }
 
+// inCodePage says whether the printer's own font can set every letter of s.
+func inCodePage(s string) bool {
+	for _, r := range s {
+		if _, ok := cp437[r]; r >= 0x80 && !ok {
+			return false
+		}
+	}
+	return true
+}
+
 // encodeText converts a Go string into PC437 bytes.
 func encodeText(s string) []byte {
 	out := make([]byte, 0, len(s))
