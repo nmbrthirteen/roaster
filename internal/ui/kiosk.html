@@ -99,6 +99,7 @@
     display: block; width: calc(84 * var(--u)); height: calc(96 * var(--u)); fill: var(--primary);
     margin: 0 auto calc(48 * var(--u));
   }
+  .mark.mark-small { width: calc(42 * var(--u)); height: calc(48 * var(--u)); margin-bottom: calc(24 * var(--u)); }
 
   /* Integral CF, uppercase, 120% leading. */
   h1 {
@@ -406,12 +407,27 @@
   .qr-frame i:nth-child(4) { bottom: 0; left: 0; border-right: 0; border-top: 0; transform-origin: bottom left; }
   .qr-frame i:nth-child(5) { bottom: 0; right: 0; border-left: 0; border-top: 0; transform-origin: bottom right; }
   .take-title { margin: 0; font-family: var(--sora); font-weight: 700; font-size: calc(48 * var(--u)); color: var(--white); }
+  .take-title + .take-actions { margin-top: calc(32 * var(--u)); }
   .take-sub { margin: calc(10 * var(--u)) 0 calc(32 * var(--u)); font-family: var(--sora); font-size: calc(24 * var(--u)); color: var(--muted); }
   .take-actions { display: flex; gap: calc(14 * var(--u)); flex-wrap: wrap; }
   .act { min-height: calc(76 * var(--u)); padding: 0 calc(48 * var(--u)); font-size: calc(28 * var(--u)); border-radius: calc(999 * var(--u)); white-space: nowrap; }
   .act.primary { background: var(--primary); color: var(--black); }
   .act.ghost { background: transparent; color: var(--muted); border: 1px solid var(--border); }
   .act.ghost:hover:not(:disabled) { color: var(--white); }
+  /* Printing keeps the button green and shows its progress inside it, so the
+     visitor sees the stand working instead of a button gone grey. */
+  #print { display: inline-flex; align-items: center; justify-content: center; gap: calc(14 * var(--u)); }
+  #print[data-state]:disabled { background: var(--primary); color: var(--black); cursor: default; }
+  #print[data-state]::before { content: ""; flex: none; }
+  #print[data-state="busy"]::before {
+    width: .9em; height: .9em; border-radius: 50%;
+    border: calc(3 * var(--u)) solid currentColor; border-right-color: transparent;
+    animation: wait-spin .8s linear infinite;
+  }
+  #print[data-state="done"]::before {
+    width: .35em; height: .7em; margin-top: -.2em;
+    border: solid currentColor; border-width: 0 calc(4 * var(--u)) calc(4 * var(--u)) 0; transform: rotate(45deg);
+  }
   @media (max-width: 760px) {
     .take { grid-template-columns: 1fr; justify-items: center; text-align: center; }
     .take-actions { justify-content: center; }
@@ -487,6 +503,21 @@
      runs to two lines. */
   #ask { align-self: start; margin-top: calc(86 * var(--u)); }
   .options { transition: opacity .3s var(--ease); }
+  /* Questions slide the way the visitor goes, and the answers land one after
+     another under the question, so the eye reads it first. */
+  @keyframes ask-out-next { to { opacity: 0; transform: translateX(calc(-72 * var(--u))); } }
+  @keyframes ask-out-back { to { opacity: 0; transform: translateX(calc(72 * var(--u))); } }
+  @keyframes ask-in-next { from { opacity: 0; transform: translateX(calc(72 * var(--u))); } }
+  @keyframes ask-in-back { from { opacity: 0; transform: translateX(calc(-72 * var(--u))); } }
+  @keyframes option-in { from { opacity: 0; transform: translateY(calc(24 * var(--u))) scale(.97); } }
+  @keyframes option-picked { 40% { transform: scale(1.025); } }
+  #ask [data-move="out-next"] { animation: ask-out-next .2s cubic-bezier(.4, 0, 1, 1) both; }
+  #ask [data-move="out-back"] { animation: ask-out-back .2s cubic-bezier(.4, 0, 1, 1) both; }
+  #ask .ask-head[data-move="in-next"] { animation: ask-in-next .42s var(--ease) both; }
+  #ask .ask-head[data-move="in-back"] { animation: ask-in-back .42s var(--ease) both; }
+  #ask #options[data-move^="in"] { animation: none; }
+  #ask #options[data-move^="in"] .option { animation: option-in .42s var(--ease) both; animation-delay: calc(120ms + var(--n) * 70ms); }
+  #ask #options .option[aria-pressed="true"] { animation: option-picked .26s var(--ease); }
   /* The wait after the last answer: a ring that turns, a line that changes
      and the visitor's own answers, so the pause reads as work being done. */
   .wait-mark { position: relative; width: calc(168 * var(--u)); height: calc(168 * var(--u)); margin: 0 auto; }
@@ -523,7 +554,7 @@
   #result .score[hidden] ~ .verdict { margin-top: calc(32 * var(--u)); }
   /* No score fills the screen, so the title and verdict sit in the middle of
      the space above the card rather than under the top edge. */
-  #result:has(.score[hidden]) .result-handle { margin-top: auto; }
+  #result:has(.score[hidden]) .mark-small { margin-top: auto; }
   /* Georgian sits taller than Latin and has no capitals to set the rhythm. */
   :lang(ka) h1 { line-height: 1.3; }
   :lang(ka) .ask-q, :lang(ka) .verdict { line-height: 1.45; }
@@ -573,7 +604,6 @@
     #result:has(.score[hidden]) .take { grid-template-columns: 1fr; justify-items: center; text-align: center; gap: calc(24 * var(--u)); padding: calc(40 * var(--u)); }
     #result:has(.score[hidden]) .qr-frame img { width: calc(390 * var(--u)); }
     #result:has(.score[hidden]) .take-title { font-size: calc(54 * var(--u)); }
-    #result:has(.score[hidden]) .take-sub { font-size: calc(30 * var(--u)); margin-bottom: calc(32 * var(--u)); }
     #result:has(.score[hidden]) .take-actions { display: grid; width: 100%; gap: calc(14 * var(--u)); }
     #result:has(.score[hidden]) .take-actions .act { min-height: calc(120 * var(--u)); font-size: calc(38 * var(--u)); }
     #result:has(.score[hidden]) .countdown { font-size: calc(30 * var(--u)); }
@@ -743,6 +773,7 @@
 </section>
 
 <section class="screen" id="ask">
+  <svg class="mark mark-small"><use href="#logo"/></svg>
   <p class="ask-count" id="askCount"></p>
   <div class="progress ask-progress" id="askProgress" aria-hidden="true"></div>
   <div class="ask-head">
@@ -781,6 +812,7 @@
 </section>
 
 <section class="screen" id="result">
+  <svg class="mark mark-small"><use href="#logo"/></svg>
   <p class="result-handle" id="resultHandle"></p>
   <div class="score"><span class="num" id="score"></span><span class="of">/100</span></div>
   <div class="score-scale" id="scoreScale" role="meter" aria-label="Roast severity" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
@@ -837,13 +869,13 @@
       waiting: ['Reading your answers', 'Weighing every choice', 'Writing your result', 'Almost there'],
       failed: 'Back to the start in a few seconds.',
       takeTitle: 'Take it with you',
-      takeSub: asked ? 'Scan for your full result.' : 'Scan for your full roast.',
       qr: asked ? 'QR code for your full result' : 'QR code for your full roast',
       print: 'Print my receipt',
       printing: 'Printing',
       printed: 'Take your receipt',
       scan: 'Scan the code for the digital version.',
       retry: 'Try again',
+      printFailed: 'The receipt did not print. Scan the code to keep your result, or ask someone at the stand.',
       again: 'Start over',
       done: 'Done',
       countdown: clock => `Back to the start in ${clock}`,
@@ -854,13 +886,13 @@
       waiting: ['ვკითხულობთ შენს პასუხებს', 'ვაწონ-ვზომავთ ყველა არჩევანს', 'ვწერთ შენს შედეგს', 'თითქმის მზადაა'],
       failed: 'რამდენიმე წამში თავიდან დავიწყებთ.',
       takeTitle: 'წაიღე თან',
-      takeSub: 'დაასკანერე სრული შედეგისთვის.',
       qr: 'QR კოდი სრული შედეგისთვის',
       print: 'ქვითრის ამობეჭდვა',
       printing: 'იბეჭდება',
       printed: 'აიღე ქვითარი',
       scan: 'დაასკანერე კოდი ციფრული ვერსიისთვის.',
       retry: 'კიდევ სცადე',
+      printFailed: 'ქვითარი ვერ დაიბეჭდა. დაასკანერე კოდი შედეგის შესანახად ან მიმართე სტენდის თანამშრომელს.',
       again: 'თავიდან დაწყება',
       done: 'მზადაა',
       countdown: clock => `საწყის ეკრანზე დაბრუნება ${clock}`,
@@ -869,7 +901,8 @@
   const t = words[asked && asked.lang] || words.en;
   $('askBack').textContent = t.back;
   document.querySelector('#result .take-title').textContent = t.takeTitle;
-  document.querySelector('#result .take-sub').textContent = t.takeSub;
+  // The QR speaks for itself on a questions result; one line less to read.
+  if (asked) document.querySelector('#result .take-sub').remove();
   $('shareQr').alt = t.qr;
   const clock = (d, opts) => new Intl.DateTimeFormat('en-US', { timeZone, hourCycle: 'h23', ...opts }).format(d);
   const handleRule = new RegExp('[^' + pack.handleChars + ']', 'gu');
@@ -1677,6 +1710,8 @@
     $('finalVerdict').textContent = '“' + roast.verdict + '”';
     $('shareQr').src = '/qr?m=8&d=' + encodeURIComponent(url + '?s=screen');
     $('print').disabled = false;
+    delete $('print').dataset.state;
+    $('print').style.minWidth = '';
     $('print').textContent = t.print;
     $('again').textContent = t.again;
     $('note').textContent = '';
@@ -1706,12 +1741,12 @@
         this.order.length = asked.ask;
       }
       show('ask');
-      this.draw();
+      this.draw('next');
     },
 
     question(i) { return asked.questions[this.order[i]]; },
 
-    draw() {
+    draw(dir) {
       const q = this.question(this.at);
       $('askCount').textContent = t.question(this.at + 1, asks);
       [...$('askProgress').children].forEach((seg, i) => {
@@ -1727,15 +1762,22 @@
         b.dataset.snowCatch = '';
         b.setAttribute('aria-pressed', String(this.picked[this.at] === i));
         b.innerHTML = `<span class="key" aria-hidden="true">${'ABCDEF'[i]}</span><span>${esc(o.text)}</span>`;
+        b.style.setProperty('--n', i);
         b.addEventListener('click', () => this.answer(i, b));
         $('options').append(b);
       });
-      // The entrance plays again, so each question reads as a new one.
-      for (const el of [$('askQ').parentElement, $('options')]) {
-        el.style.animation = 'none';
-        void el.offsetWidth;
-        el.style.animation = '';
-      }
+      for (const el of [$('askQ').parentElement, $('options')]) el.dataset.move = 'in-' + dir;
+    },
+
+    // A question leaves the way the visitor is going: left on an answer,
+    // right on Back. Timers rather than animation events drive it, so it
+    // still moves on with animations switched off.
+    swap(dir) {
+      for (const el of [$('askQ').parentElement, $('options')]) el.dataset.move = 'out-' + dir;
+      this.moving = setTimeout(() => {
+        this.moving = null;
+        this.draw(dir);
+      }, 200);
     },
 
     // The picked answer holds for a beat, so the tap registers before the
@@ -1749,18 +1791,18 @@
         this.moving = null;
         if (this.at + 1 < asks) {
           this.at++;
-          this.draw();
+          this.swap('next');
         } else {
           this.send();
         }
-      }, 240);
+      }, 260);
     },
 
     back() {
       if (this.moving || this.src) return;
       if (this.at === 0) return reset();
       this.at--;
-      this.draw();
+      this.swap('back');
     },
 
     // The wait screen plays the scenario's own lines, or the stand's, over
@@ -1884,7 +1926,11 @@
   serial.restore().catch(() => {});
 
   $('print').addEventListener('click', async e => {
+    // Held at its width, so the spinner and the shorter words do not make it jump.
+    e.target.style.minWidth = e.target.offsetWidth + 'px';
     e.target.disabled = true;
+    e.target.dataset.state = 'busy';
+    e.target.setAttribute('aria-busy', 'true');
     e.target.textContent = t.printing;
     try {
       if (serial.port) {
@@ -1892,21 +1938,30 @@
         await serial.write(new Uint8Array(await res.arrayBuffer()));
         reportPrinted(roast.code);
       } else {
+        // The stand waits up to 15 seconds for the printer to take the job,
+        // so 30 is a stand that has stopped answering.
         const res = await fetch('/receipt/print', {
           method: 'POST',
           body: new URLSearchParams({ code: roast.code }),
+          signal: AbortSignal.timeout(30000),
         });
         if (!res.ok) throw new Error(await res.text());
       }
+      e.target.dataset.state = 'done';
+      e.target.removeAttribute('aria-busy');
       e.target.textContent = t.printed;
       $('note').textContent = t.scan;
       $('again').textContent = t.done;
       resultWait = 60 * 1000;
       resetIdleTimer();
     } catch (err) {
+      delete e.target.dataset.state;
+      e.target.removeAttribute('aria-busy');
       e.target.disabled = false;
       e.target.textContent = t.retry;
-      $('note').textContent = err.message || String(err);
+      // The cause is for the operator, and the hidden menu shows it. The
+      // visitor gets what to do now.
+      $('note').textContent = t.printFailed;
     }
   });
 
@@ -1936,7 +1991,8 @@
   };
   $('said').addEventListener('pointerdown', () => say(''));
 
-  document.querySelectorAll('.mark').forEach(mark => {
+  // Every logo on the stand opens the menu, so it is in reach from any screen.
+  document.querySelectorAll('.mark, .wait-logo').forEach(mark => {
     mark.style.cursor = 'default';
     mark.addEventListener('click', () => {
       const now = Date.now();

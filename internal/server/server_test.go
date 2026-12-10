@@ -14,6 +14,7 @@ import (
 
 	"github.com/upgaming/roaster/internal/config"
 	"github.com/upgaming/roaster/internal/linkedin"
+	"github.com/upgaming/roaster/internal/printer"
 	"github.com/upgaming/roaster/internal/roast"
 )
 
@@ -411,5 +412,58 @@ func TestRefreshEventsPullsNewQuestionsOntoTheStand(t *testing.T) {
 	}
 	if ev, ok := s.st.eventSet().Get("meetup"); !ok || len(ev.Scenarios) != 1 {
 		t.Errorf("the stand should run the pulled event at once, got %+v", ev)
+	}
+}
+
+// fakePrinter stands in for a spooler that can say how it is and whether a
+// job left it.
+type fakePrinter struct {
+	problem  string
+	confirm  error
+	tries    int
+	withdrew int
+}
+
+func (f *fakePrinter) Name() string                   { return "fake" }
+func (f *fakePrinter) Print([]byte) error             { f.tries++; return nil }
+func (f *fakePrinter) Check() (printer.Status, error) { return printer.Status{Problem: f.problem}, nil }
+func (f *fakePrinter) Withdraw() (int, error)         { f.withdrew++; return 0, nil }
+func (f *fakePrinter) PrintConfirmed([]byte, time.Duration) error {
+	f.tries++
+	return f.confirm
+}
+
+// A receipt counts only once the printer has taken it. A printer that says it
+// cannot print is never sent the job, so it cannot come out later for nobody.
+func TestAReceiptCountsOnlyWhenThePrinterTakesIt(t *testing.T) {
+	for name, tc := range map[string]struct {
+		fake  fakePrinter
+		code  int
+		tries int
+	}{
+		"ready":        {fakePrinter{}, http.StatusOK, 1},
+		"out of paper": {fakePrinter{problem: "Out of paper"}, http.StatusServiceUnavailable, 0},
+		"never taken":  {fakePrinter{confirm: fmt.Errorf("%w: still in the queue", printer.ErrNotPrinted)}, http.StatusBadGateway, 1},
+	} {
+		s := testStation(t)
+		h := s.Handler()
+		fake := tc.fake
+		s.st.mu.Lock()
+		s.st.prn = &fake
+		s.st.mu.Unlock()
+
+		get(t, h, "/api/roast?handle=nmbrthirteen")
+		req := httptest.NewRequest(http.MethodPost, "/receipt/print", strings.NewReader("code=abc12"))
+		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, req)
+
+		if w.Code != tc.code || fake.tries != tc.tries || fake.withdrew != 1 {
+			t.Errorf("%s: got %d with %d tries and %d withdrawals, want %d with %d tries and stuck jobs cleared first",
+				name, w.Code, fake.tries, fake.withdrew, tc.code, tc.tries)
+		}
+		if failed := s.st.lastPrintFailed(); failed != (tc.code != http.StatusOK) {
+			t.Errorf("%s: the menu should report a failed print exactly when one failed, got %v", name, failed)
+		}
 	}
 }
