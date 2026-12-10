@@ -2746,17 +2746,22 @@
   // ---- Drifts: a height every 2px along a top edge, lumpy, tapered at the
   // ends, filled by the flakes that land on it.
   const STEP = 2, PAD = 4, HANG = 10, SPREAD = 5;
+  // The ground's height off the start screen, as a share of its full height.
+  // Its tallest lump (a third over the peak) then stays under 36 of the
+  // page's 40 bottom pixels, clear of the lowest button and the countdown.
+  const groundLow = 26 / 64;
   const tone = { highlight: '#ffffff', body: '#fffbf8', shade: '#d5dee8', shadow: 'rgba(0, 0, 0, 0.3)', ice: 'rgba(214, 232, 255, 0.35)' };
   const taper = t => Math.sin(Math.PI * t) ** 0.3;
   const caps = new WeakMap();
   let surfaces = [];
 
   // ground is the drift along the foot of the screen: flat to both edges, no
-  // icicles, starting low so it is seen to grow. Its peak, lumps included,
-  // stays inside the page's bottom margin, under no text or button.
+  // icicles, starting low so it is seen to grow. It stands tallest on the
+  // start screen, where nothing sits at the foot; elsewhere it sinks to
+  // groundLow, inside the page's bottom margin, under no text or button.
   const createCap = (span, ground) => {
     const count = Math.max(2, Math.ceil(span / STEP) + 1);
-    const peak = ground ? 34 * size : Math.min(22 * size, Math.max(4 * size, span * 0.06));
+    const peak = ground ? 64 * size : Math.min(22 * size, Math.max(4 * size, span * 0.06));
     const fill = ground ? between(0.28, 0.34) : between(0.3, 0.55);
     const waves = [0, 1, 2].map(i => ({ freq: (i + 1) * between(1.5, 3.5), phase: Math.random() * Math.PI * 2, amp: 0.18 / (i + 1) }));
     const heights = new Float32Array(count), limits = new Float32Array(count);
@@ -2811,7 +2816,8 @@
     c.clearRect(0, 0, w, h);
     cap.dirty = false;
     const base = cap.peak + PAD, lastI = heights.length - 1;
-    const shown = i => (heights[i] < 0.3 ? 0 : heights[i]);
+    const k = cap.scale || 1;
+    const shown = i => (heights[i] * k < 0.3 ? 0 : heights[i] * k);
     c.beginPath();
     c.moveTo(PAD, base - shown(0));
     for (let i = 1; i < lastI; i++) {
@@ -2908,6 +2914,7 @@
     dctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     flakes = Array.from({ length: 28 }, () => spawn(Math.random() * height));
     ground = createCap(width, true);
+    ground.scale = 1;
     for (const s of surfaces) if (s.cap) s.cap.dirty = true;
   };
 
@@ -2933,7 +2940,7 @@
       if (f.y > height + 10 || landed(x, prevY, f.y, f.r * 0.6)) { flakes[i] = spawn(-10); continue; }
       // Whatever reaches the foot of the screen settles there, spread wide so
       // the ground rises evenly rather than in spikes.
-      const floor = height - heightAt(ground, x);
+      const floor = height - heightAt(ground, x) * ground.scale;
       if (prevY < floor && f.y >= floor) {
         addSnow(ground, x, f.r * 3, 18 * size);
         flakes[i] = spawn(-10);
@@ -2942,6 +2949,14 @@
       const s = f.r * 3;
       ctx.globalAlpha = f.alpha;
       ctx.drawImage(sprite, x - s / 2, f.y - s / 2, s, s);
+    }
+    // Off the start screen the ground eases down to groundLow, and back up on
+    // return, rather than jumping.
+    const tall = document.getElementById('entry').hasAttribute('data-active');
+    const want = tall ? 1 : groundLow;
+    if (Math.abs(ground.scale - want) > 0.002) {
+      ground.scale += (want - ground.scale) * Math.min(1, dt * 5);
+      ground.dirty = true;
     }
     // Drawn with the flakes, under the screens, so it never covers a button.
     if (ground.dirty) render(ground);
