@@ -23,6 +23,7 @@ import (
 
 	"github.com/upgaming/roaster/internal/config"
 	"github.com/upgaming/roaster/internal/event"
+	"github.com/upgaming/roaster/internal/printer"
 	"github.com/upgaming/roaster/internal/receipt"
 	"github.com/upgaming/roaster/internal/roast"
 	"github.com/upgaming/roaster/internal/ui"
@@ -133,6 +134,10 @@ func (s *Server) pick(r *http.Request) event.Event {
 	return set.First()
 }
 
+// printWait is how long a printer has to take a receipt. A thermal printer
+// takes one in a second or two; longer and the visitor has given up on it.
+const printWait = 15 * time.Second
+
 // send prints a document and says what happened, in words meant for the person
 // standing at the stand rather than for a log. It reports whether it printed.
 func (s *Server) send(w http.ResponseWriter, doc *receipt.Doc, what string) bool {
@@ -142,8 +147,32 @@ func (s *Server) send(w http.ResponseWriter, doc *receipt.Doc, what string) bool
 		http.Error(w, "Pick a printer first.", http.StatusPreconditionFailed)
 		return false
 	}
+	// Stuck receipts go first, and a printer that says it cannot print is not
+	// sent the job: queued, it would come out later for nobody.
+	c, confirms := prn.(printer.Confirmer)
+	if confirms {
+		if n, err := c.Withdraw(); err != nil {
+			log.Printf("print: clear the queue: %v", err)
+		} else if n > 0 {
+			log.Printf("print: withdrew %d stuck receipts", n)
+		}
+	}
+	if ch, ok := prn.(printer.Checker); ok {
+		if st, err := ch.Check(); err == nil && st.Problem != "" {
+			s.st.printFailure(st.Problem)
+			http.Error(w, st.Problem+".", http.StatusServiceUnavailable)
+			return false
+		}
+	}
+
 	job := doc.ESCPOS(s.assets)
-	if err := prn.Print(job); err != nil {
+	var err error
+	if confirms {
+		err = c.PrintConfirmed(job, printWait)
+	} else {
+		err = prn.Print(job)
+	}
+	if err != nil {
 		log.Printf("print: %v", err)
 		s.st.printFailure(err.Error())
 		http.Error(w, err.Error(), http.StatusBadGateway)
