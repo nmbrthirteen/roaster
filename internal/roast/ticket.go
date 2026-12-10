@@ -221,7 +221,7 @@ func (r Roast) stub(d *receipt.Doc, ev event.Event) {
 // feeds between them and a smaller code a phone still reads.
 func (r Roast) compactStub(d *receipt.Doc, ev event.Event) {
 	share := ev.ShareURL(r.Code)
-	d.Add(gap, receipt.Tear{})
+	d.Add(receipt.Feed{Lines: 3}, receipt.Tear{})
 	if ev.Receipt.Stub != "" {
 		d.Add(receipt.Text{Value: ev.Receipt.Stub, Style: bold})
 	}
