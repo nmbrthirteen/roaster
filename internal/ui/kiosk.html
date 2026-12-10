@@ -633,6 +633,17 @@
   .acts .danger { color: #ff8585; }
   .acts .danger.armed { background: var(--danger); color: var(--black); border-color: var(--danger); }
   .admin .full { width: 100%; grid-column: 1 / -1; }
+  /* The install's progress stays under its button until the install ends. */
+  .upd { margin-top: 12px; }
+  .upd[hidden] { display: none; }
+  .panel .upd p { color: var(--white); margin: 0 0 10px; }
+  .panel .upd.bad p { color: #ff8585; }
+  .upd-bar { position: relative; height: 8px; overflow: hidden; background: var(--elevated); border: 1px solid var(--border); }
+  .upd-bar i { display: block; width: 0; height: 100%; background: var(--primary); transition: width .3s var(--ease); }
+  .upd[data-busy] .upd-bar i { width: 30%; animation: upd-slide 1.2s linear infinite; }
+  .upd.bad .upd-bar { display: none; }
+  @keyframes upd-slide { from { transform: translateX(-100%); } to { transform: translateX(340%); } }
+  @media (prefers-reduced-motion: reduce) { .upd[data-busy] .upd-bar i { animation: none; width: 100%; opacity: .4; } }
   .admin .go2 { background: var(--primary); color: var(--black); border-color: var(--primary); }
 
   .admin[data-kb] .panel { padding-bottom: 46vh; }
@@ -2154,6 +2165,10 @@
 
       <h3>Software</h3>
       <div class="acts"><button id="aUpdate" class="full">Check for updates</button></div>
+      <div class="upd" id="aUpd" hidden>
+        <p id="aUpdText" role="status" aria-live="polite"></p>
+        <div class="upd-bar"><i id="aUpdBar"></i></div>
+      </div>
 
       <h3>Power</h3>
       <div class="acts">
@@ -2310,6 +2325,8 @@
       await call('/admin/settings', new URLSearchParams({ terminal: e.target.value.trim() || '001' }))), 'change');
 
     // First tap checks; once a release is offered, the same button installs it.
+    // The install runs on the stand by itself, and this follows it to the end,
+    // since a download on venue Wi-Fi can outlast any one message.
     let offer = null;
     on('aUpdate', async () => {
       const b = $('aUpdate');
@@ -2327,15 +2344,22 @@
         return;
       }
       b.disabled = true;
-      say('Installing. The stand is down for up to a minute.');
+      showInstall({ running: true, step: 'starting' });
       try {
-        say(await call('/admin/update', new URLSearchParams()));
-        setTimeout(() => location.reload(), 8000);
+        const msg = await call('/admin/update', new URLSearchParams());
+        if (msg.startsWith('Already on')) {
+          b.disabled = false;
+          showInstall({ message: msg });
+          return;
+        }
+        followInstall();
       } catch (err) {
         b.disabled = false;
-        say(err.message || String(err), true);
+        showInstall({ error: err.message || String(err) });
       }
     });
+    // A menu opened in the middle of an install picks it up where it is.
+    followInstall(true);
 
     on('aRestart', () => act(async () => {
       const msg = await call('/admin/restart', new URLSearchParams());
@@ -2477,6 +2501,65 @@
     } catch (err) {
       say(err.message || String(err), true);
     }
+  }
+
+  const megabytes = n => (n / 1048576).toFixed(1);
+  const installSteps = {
+    starting: 'Starting the install',
+    'checking the signature': 'Checking the release signature',
+    'swapping the files': 'Swapping in the new files',
+  };
+
+  function showInstall(st) {
+    const box = $('aUpd');
+    if (!box) return;
+    let text, share = null;
+    if (st.error) text = 'Install failed: ' + st.error;
+    else if (st.message) text = st.message;
+    else if (st.step === 'downloading') {
+      share = st.total > 0 ? st.done / st.total : null;
+      text = share === null
+        ? `Downloading ${st.file}: ${megabytes(st.done)} MB`
+        : `Downloading ${st.file}: ${megabytes(st.done)} of ${megabytes(st.total)} MB`;
+    } else text = installSteps[st.step] || st.step;
+    box.hidden = false;
+    box.classList.toggle('bad', !!st.error);
+    box.toggleAttribute('data-busy', !!st.running && share === null);
+    $('aUpdText').textContent = text;
+    $('aUpdBar').style.width = share === null ? '' : Math.round(share * 100) + '%';
+  }
+
+  // followInstall polls the stand's install until it ends. When the stand
+  // restarts onto the new build, the poll fails for a few seconds and then
+  // answers idle, and the page reloads onto the new version.
+  let installPoll = null, installSeen = false;
+  async function followInstall(quiet) {
+    clearTimeout(installPoll);
+    if (!$('aUpd')) return;
+    let st;
+    try {
+      st = JSON.parse(await call('/admin/update/progress'));
+    } catch {
+      if (installSeen) {
+        showInstall({ running: true, step: 'The stand is restarting. This page reloads by itself.' });
+        installPoll = setTimeout(followInstall, 2000);
+      }
+      return;
+    }
+    if (st.running) {
+      installSeen = true;
+      showInstall(st);
+      installPoll = setTimeout(followInstall, 1000);
+      return;
+    }
+    if (st.error || st.message) {
+      if (!quiet || installSeen) showInstall(st);
+      if (st.error) { const b = $('aUpdate'); if (b) b.disabled = false; }
+      if (st.message) installPoll = setTimeout(followInstall, 2000);
+      return;
+    }
+    // Idle after an install was seen: this is the new build answering.
+    if (installSeen) location.reload();
   }
 
   function on(id, fn, ev) {

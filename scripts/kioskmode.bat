@@ -36,8 +36,14 @@ if errorlevel 1 (
   goto :install
 )
 echo   Building...
-go build -o roaster.exe .\cmd\roaster || goto :fail
-go build -ldflags="-s -w -H windowsgui" -o kiosk.exe .\cmd\kiosk || goto :fail
+rem A build from source names the release it was cut from, so the hidden menu
+rem compares versions instead of calling every release newer than "dev".
+set "VER=dev"
+for /f "delims=" %%v in ('git describe --tags --always 2^>nul') do set "VER=%%v"
+set "STAMP=-X github.com/upgaming/roaster/internal/version.Version=%VER%"
+go build -ldflags="%STAMP%" -o roaster.exe .\cmd\roaster || goto :fail
+go build -ldflags="-s -w -H windowsgui %STAMP%" -o kiosk.exe .\cmd\kiosk || goto :fail
+echo     %VER%
 
 :install
 if "%~1"=="" (

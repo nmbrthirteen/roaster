@@ -14,6 +14,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -21,6 +22,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"time"
 
 	"github.com/upgaming/roaster/internal/state"
 	"github.com/upgaming/roaster/internal/version"
@@ -59,6 +61,30 @@ const maxSumsSize = 1024 * 1024
 
 // maxSigSize is an ed25519 signature with room to spare.
 const maxSigSize = 1024
+
+// client never waits forever on a venue network: a connection, a handshake
+// or a first byte that does not come fails the step rather than holding the
+// install open. A body that stops arriving is caught by stallAfter instead,
+// since a whole binary can take minutes on slow Wi-Fi.
+var client = &http.Client{Transport: &http.Transport{
+	Proxy:                 http.ProxyFromEnvironment,
+	DialContext:           (&net.Dialer{Timeout: 20 * time.Second, KeepAlive: 30 * time.Second}).DialContext,
+	TLSHandshakeTimeout:   20 * time.Second,
+	ResponseHeaderTimeout: 30 * time.Second,
+}}
+
+// stallAfter is how long a download may go without a byte before it is given
+// up as stalled. A var so a test need not wait that long.
+var stallAfter = 45 * time.Second
+
+// Progress is what an install is doing, for the hidden menu to show while it
+// runs. Done and Total count bytes of the file named, when downloading.
+type Progress struct {
+	Step  string `json:"step"`
+	File  string `json:"file,omitempty"`
+	Done  int64  `json:"done,omitempty"`
+	Total int64  `json:"total,omitempty"`
+}
 
 // mu keeps two updates from stepping on the same files at once. The hidden
 // menu is the only caller, but a second tap while the first request is still
@@ -133,7 +159,7 @@ func fetchRelease(ctx context.Context) (ghRelease, error) {
 	req.Header.Set("Accept", "application/vnd.github+json")
 	req.Header.Set("User-Agent", "roaster-kiosk-update")
 
-	res, err := http.DefaultClient.Do(req)
+	res, err := client.Do(req)
 	if err != nil {
 		return ghRelease{}, err
 	}
@@ -208,6 +234,15 @@ type binary struct {
 // any failure after that: a partial update on a locked stand is worse than no
 // update.
 func Apply(ctx context.Context, rel Release, dir string) (Result, error) {
+	return ApplyWith(ctx, rel, dir, nil)
+}
+
+// ApplyWith is Apply, telling report each step as it starts and each
+// download as it comes in. report may be nil.
+func ApplyWith(ctx context.Context, rel Release, dir string, report func(Progress)) (Result, error) {
+	if report == nil {
+		report = func(Progress) {}
+	}
 	if goos != "windows" {
 		return Result{}, errors.New("Updates are only built for Windows.")
 	}
@@ -218,6 +253,7 @@ func Apply(ctx context.Context, rel Release, dir string) (Result, error) {
 	mu.Lock()
 	defer mu.Unlock()
 
+	report(Progress{Step: "checking the signature"})
 	sumBytes, err := fetchBytes(ctx, rel.SumsURL, maxSumsSize)
 	if err != nil {
 		return Result{}, fmt.Errorf("checksums: %w", err)
@@ -244,7 +280,9 @@ func Apply(ctx context.Context, rel Release, dir string) (Result, error) {
 			return Result{}, fmt.Errorf("SHA256SUMS has no entry for %s", b.asset)
 		}
 		dest := filepath.Join(dir, b.installed+".new")
-		got, err := downloadAsset(ctx, b.url, dest)
+		got, err := downloadAsset(ctx, b.url, dest, func(done, total int64) {
+			report(Progress{Step: "downloading", File: b.installed, Done: done, Total: total})
+		})
 		if err != nil {
 			return Result{}, err
 		}
@@ -270,6 +308,7 @@ func Apply(ctx context.Context, rel Release, dir string) (Result, error) {
 		return Result{}, err
 	}
 
+	report(Progress{Step: "swapping the files"})
 	needsReboot := false
 	for _, b := range binaries {
 		newPath := filepath.Join(dir, b.installed+".new")
@@ -374,7 +413,7 @@ func fetchBytes(ctx context.Context, url string, cap int64) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	res, err := http.DefaultClient.Do(req)
+	res, err := client.Do(req)
 	if err != nil {
 		return nil, err
 	}
@@ -394,13 +433,15 @@ func fetchBytes(ctx context.Context, url string, cap int64) ([]byte, error) {
 
 // downloadAsset streams url into dest while hashing it, so a 200MB file is
 // never held twice over in memory. dest is removed on any failure, including
-// the file coming in over the cap.
-func downloadAsset(ctx context.Context, url, dest string) (string, error) {
+// the file coming in over the cap or going stallAfter without a byte.
+func downloadAsset(ctx context.Context, url, dest string, progress func(done, total int64)) (string, error) {
+	ctx, cancel := context.WithCancelCause(ctx)
+	defer cancel(nil)
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
 	if err != nil {
 		return "", err
 	}
-	res, err := http.DefaultClient.Do(req)
+	res, err := client.Do(req)
 	if err != nil {
 		return "", err
 	}
@@ -409,16 +450,28 @@ func downloadAsset(ctx context.Context, url, dest string) (string, error) {
 		return "", fmt.Errorf("download %s: %s", filepath.Base(dest), res.Status)
 	}
 
+	name := strings.TrimSuffix(filepath.Base(dest), ".new")
+	stalled := fmt.Errorf("the download of %s stopped for %s; check the network and try again", name, stallAfter)
+	watchdog := time.AfterFunc(stallAfter, func() { cancel(stalled) })
+	defer watchdog.Stop()
+	body := &counting{r: res.Body, tick: func(n int64) {
+		watchdog.Reset(stallAfter)
+		progress(n, res.ContentLength)
+	}}
+
 	f, err := os.Create(dest)
 	if err != nil {
 		return "", err
 	}
 	h := sha256.New()
-	n, copyErr := io.Copy(io.MultiWriter(f, h), io.LimitReader(res.Body, maxAssetSize+1))
+	n, copyErr := io.Copy(io.MultiWriter(f, h), io.LimitReader(body, maxAssetSize+1))
 	closeErr := f.Close()
 
 	if copyErr != nil {
 		os.Remove(dest)
+		if cause := context.Cause(ctx); errors.Is(cause, stalled) {
+			return "", stalled
+		}
 		return "", copyErr
 	}
 	if closeErr != nil {
@@ -430,6 +483,22 @@ func downloadAsset(ctx context.Context, url, dest string) (string, error) {
 		return "", fmt.Errorf("%s is larger than the 200MB update limit", filepath.Base(dest))
 	}
 	return hex.EncodeToString(h.Sum(nil)), nil
+}
+
+// counting reports the running total of what has been read through it.
+type counting struct {
+	r    io.Reader
+	n    int64
+	tick func(int64)
+}
+
+func (c *counting) Read(p []byte) (int, error) {
+	n, err := c.r.Read(p)
+	if n > 0 {
+		c.n += int64(n)
+		c.tick(c.n)
+	}
+	return n, err
 }
 
 // parseSums reads sha256sum's own format: a hex digest, two spaces (or one,
