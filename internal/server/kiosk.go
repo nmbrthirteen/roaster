@@ -38,6 +38,7 @@ func (s *Server) stand(mux *http.ServeMux) {
 	mux.HandleFunc("/receipt.bin", s.receiptBytes)
 	mux.HandleFunc("/receipt/print", s.printReceipt)
 	mux.HandleFunc("/receipt/printed", s.receiptPrinted)
+	mux.HandleFunc("/receipt/failed", s.receiptFailed)
 	mux.HandleFunc("/health", s.health)
 
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
@@ -242,6 +243,25 @@ func (s *Server) receiptPrinted(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.printed(rst.Code)
+	w.WriteHeader(http.StatusNoContent)
+}
+
+// receiptFailed is the page saying a print failed before or after it reached
+// this server, so the hidden menu can say why instead of nothing.
+func (s *Server) receiptFailed(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		http.Error(w, "post only", http.StatusMethodNotAllowed)
+		return
+	}
+	reason := strings.TrimSpace(r.FormValue("reason"))
+	if reason == "" {
+		reason = "no reason given"
+	}
+	if n := []rune(reason); len(n) > 200 {
+		reason = string(n[:200])
+	}
+	log.Printf("print on the stand: %s", reason)
+	s.st.printFailure("On the stand: " + reason)
 	w.WriteHeader(http.StatusNoContent)
 }
 
