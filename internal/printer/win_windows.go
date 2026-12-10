@@ -4,9 +4,7 @@ package printer
 
 import (
 	"fmt"
-	"log"
 	"syscall"
-	"time"
 	"unsafe"
 )
 
@@ -22,14 +20,7 @@ var (
 	procEndPagePrinter   = winspool.NewProc("EndPagePrinter")
 	procWritePrinter     = winspool.NewProc("WritePrinter")
 	procGetPrinter       = winspool.NewProc("GetPrinterW")
-	procGetJob           = winspool.NewProc("GetJobW")
-	procSetJob           = winspool.NewProc("SetJobW")
-	procEnumJobs         = winspool.NewProc("EnumJobsW")
 )
-
-// docName is how this stand's jobs are known in the queue, so Withdraw never
-// touches anyone else's.
-const docName = "Upgaming receipt"
 
 type docInfo1 struct {
 	DocName    *uint16
@@ -41,195 +32,46 @@ type winPrinter struct{ queue string }
 
 func (p winPrinter) Name() string { return "windows " + p.queue }
 
-func (p winPrinter) open() (syscall.Handle, error) {
-	name, err := syscall.UTF16PtrFromString(p.queue)
-	if err != nil {
-		return 0, err
-	}
-	var h syscall.Handle
-	if r, _, err := procOpenPrinter.Call(
-		uintptr(unsafe.Pointer(name)), uintptr(unsafe.Pointer(&h)), 0); r == 0 {
-		return 0, fmt.Errorf("open printer %q: %w", p.queue, err)
-	}
-	return h, nil
-}
-
 func (p winPrinter) Print(job []byte) error {
-	h, err := p.open()
+	name, err := syscall.UTF16PtrFromString(p.queue)
 	if err != nil {
 		return err
 	}
-	defer procClosePrinter.Call(uintptr(h))
-	_, err = submit(h, job)
-	return err
-}
-
-// submit spools one job and gives back its id. The document is ended before
-// it returns, so the spooler starts sending it at once.
-func submit(h syscall.Handle, job []byte) (uint32, error) {
-	name, _ := syscall.UTF16PtrFromString(docName)
+	docName, _ := syscall.UTF16PtrFromString("Upgaming receipt")
 	datatype, _ := syscall.UTF16PtrFromString("RAW")
-	info := docInfo1{DocName: name, Datatype: datatype}
-	id, _, err := procStartDocPrinter.Call(uintptr(h), 1, uintptr(unsafe.Pointer(&info)))
-	if id == 0 {
-		return 0, fmt.Errorf("start document: %w", err)
+
+	var h syscall.Handle
+	if r, _, err := procOpenPrinter.Call(
+		uintptr(unsafe.Pointer(name)), uintptr(unsafe.Pointer(&h)), 0); r == 0 {
+		return fmt.Errorf("open printer %q: %w", p.queue, err)
+	}
+	defer procClosePrinter.Call(uintptr(h))
+
+	info := docInfo1{DocName: docName, Datatype: datatype}
+	if r, _, err := procStartDocPrinter.Call(
+		uintptr(h), 1, uintptr(unsafe.Pointer(&info))); r == 0 {
+		return fmt.Errorf("start document: %w", err)
 	}
 	defer procEndDocPrinter.Call(uintptr(h))
 
 	if r, _, err := procStartPagePrinter.Call(uintptr(h)); r == 0 {
-		return 0, fmt.Errorf("start page: %w", err)
+		return fmt.Errorf("start page: %w", err)
 	}
+	defer procEndPagePrinter.Call(uintptr(h))
+
 	var written uint32
-	r, _, err := procWritePrinter.Call(
+	if r, _, err := procWritePrinter.Call(
 		uintptr(h),
 		uintptr(unsafe.Pointer(&job[0])),
 		uintptr(len(job)),
 		uintptr(unsafe.Pointer(&written)),
-	)
-	procEndPagePrinter.Call(uintptr(h))
-	if r == 0 {
-		return 0, fmt.Errorf("write to printer: %w", err)
+	); r == 0 {
+		return fmt.Errorf("write to printer: %w", err)
 	}
 	if int(written) != len(job) {
-		return 0, fmt.Errorf("printer took %d of %d bytes", written, len(job))
+		return fmt.Errorf("printer took %d of %d bytes", written, len(job))
 	}
-	return uint32(id), nil
-}
-
-// jobInfo1 is JOB_INFO_1W.
-type jobInfo1 struct {
-	ID       uint32
-	_        [3]*uint16 // printer, machine and user name
-	Document *uint16
-	_        [2]*uint16 // datatype and status text
-	Status   uint32
-	_        [4]uint32 // priority, position, total and printed pages
-	_        [8]uint16 // submitted
-}
-
-// The job status flags that mean it will not print without a hand.
-var jobProblems = []struct {
-	flag uint32
-	say  string
-}{
-	{0x40, "Out of paper"},
-	{0x20, "Printer offline"},
-	{0x200, "Printer not available"},
-	{0x400, "Printer needs attention"},
-	{0x2, "Printer error"},
-	{0x1, "Receipt paused in the queue"},
-}
-
-const (
-	jobDone             = 0x80 | 0x100 | 0x1000 // printed, deleted, complete
-	jobControlDelete    = 5
-	errInvalidParameter = syscall.Errno(87)
-)
-
-func (p winPrinter) PrintConfirmed(job []byte, wait time.Duration) error {
-	h, err := p.open()
-	if err != nil {
-		return err
-	}
-	defer procClosePrinter.Call(uintptr(h))
-	id, err := submit(h, job)
-	if err != nil {
-		return err
-	}
-
-	deadline := time.Now().Add(wait)
-	for {
-		status, gone, err := jobStatus(h, id)
-		switch {
-		case err != nil:
-			// The job may still print; withdrawing it on a failed read would
-			// throw away a receipt that was on its way.
-			return err
-		case gone || status&jobDone != 0:
-			return nil
-		}
-		for _, pr := range jobProblems {
-			if status&pr.flag != 0 {
-				withdraw(h, id)
-				return fmt.Errorf("%w: %s", ErrNotPrinted, pr.say)
-			}
-		}
-		if time.Now().After(deadline) {
-			withdraw(h, id)
-			return fmt.Errorf("%w: still in the queue after %s", ErrNotPrinted, wait)
-		}
-		time.Sleep(250 * time.Millisecond)
-	}
-}
-
-// jobStatus reads one job. A job the spooler no longer has is gone, which for
-// a job this stand just sent means it printed.
-func jobStatus(h syscall.Handle, id uint32) (status uint32, gone bool, err error) {
-	var need uint32
-	r, _, e := procGetJob.Call(uintptr(h), uintptr(id), 1, 0, 0, uintptr(unsafe.Pointer(&need)))
-	if r == 0 && e == errInvalidParameter {
-		return 0, true, nil
-	}
-	if r == 0 && e != syscall.ERROR_INSUFFICIENT_BUFFER {
-		return 0, false, fmt.Errorf("job status: %w", e)
-	}
-	if need < uint32(unsafe.Sizeof(jobInfo1{})) {
-		return 0, false, fmt.Errorf("job %d gave no status", id)
-	}
-	buf := make([]byte, need)
-	if r, _, e := procGetJob.Call(uintptr(h), uintptr(id), 1,
-		uintptr(unsafe.Pointer(&buf[0])), uintptr(need), uintptr(unsafe.Pointer(&need))); r == 0 {
-		if e == errInvalidParameter {
-			return 0, true, nil
-		}
-		return 0, false, fmt.Errorf("job status: %w", e)
-	}
-	return (*jobInfo1)(unsafe.Pointer(&buf[0])).Status, false, nil
-}
-
-func withdraw(h syscall.Handle, id uint32) {
-	if r, _, err := procSetJob.Call(uintptr(h), uintptr(id), 0, 0, jobControlDelete); r == 0 {
-		log.Printf("withdraw receipt %d: %v", id, err)
-	}
-}
-
-func (p winPrinter) Withdraw() (int, error) {
-	h, err := p.open()
-	if err != nil {
-		return 0, err
-	}
-	defer procClosePrinter.Call(uintptr(h))
-
-	var need, count uint32
-	procEnumJobs.Call(uintptr(h), 0, 255, 1, 0, 0, uintptr(unsafe.Pointer(&need)), uintptr(unsafe.Pointer(&count)))
-	if need == 0 {
-		return 0, nil
-	}
-	buf := make([]byte, need)
-	if r, _, err := procEnumJobs.Call(uintptr(h), 0, 255, 1, uintptr(unsafe.Pointer(&buf[0])), uintptr(need),
-		uintptr(unsafe.Pointer(&need)), uintptr(unsafe.Pointer(&count))); r == 0 {
-		return 0, fmt.Errorf("list the queue: %w", err)
-	}
-	jobs := unsafe.Slice((*jobInfo1)(unsafe.Pointer(&buf[0])), count)
-	n := 0
-	for _, j := range jobs {
-		if utf16At(j.Document) == docName {
-			withdraw(h, j.ID)
-			n++
-		}
-	}
-	return n, nil
-}
-
-func utf16At(p *uint16) string {
-	if p == nil {
-		return ""
-	}
-	var s []uint16
-	for ptr := unsafe.Pointer(p); *(*uint16)(ptr) != 0; ptr = unsafe.Add(ptr, 2) {
-		s = append(s, *(*uint16)(ptr))
-	}
-	return syscall.UTF16ToString(s)
+	return nil
 }
 
 // printerInfo2 is PRINTER_INFO_2W: thirteen pointers, then the numbers.
