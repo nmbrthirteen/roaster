@@ -1,7 +1,6 @@
 package printer
 
 import (
-	"errors"
 	"fmt"
 	"net"
 	"time"
@@ -12,23 +11,6 @@ import (
 type Status struct {
 	Problem string
 	Waiting int
-}
-
-// ErrNotPrinted is a job the printer never took. It was withdrawn, so it will
-// not come out later.
-var ErrNotPrinted = errors.New("the receipt did not print")
-
-// Confirmer is a printer that can tell a printed job from a queued one. A
-// spooler takes a job whatever state the printer is in, so queued is not
-// printed.
-type Confirmer interface {
-	// PrintConfirmed sends the job and waits up to wait for the printer to
-	// take it. A job it has not taken by then is withdrawn, so a receipt
-	// nobody is waiting for never comes out later.
-	PrintConfirmed(job []byte, wait time.Duration) error
-	// Withdraw removes this stand's jobs still in the queue, which a printer
-	// that comes back would otherwise print in one burst.
-	Withdraw() (int, error)
 }
 
 // Checker is a printer that can be asked how it is. Not every transport can
