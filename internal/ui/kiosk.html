@@ -367,7 +367,7 @@
   .score-track { position: relative; height: calc(8 * var(--u)); border-radius: calc(999 * var(--u)); background: linear-gradient(to right, var(--subtle) 0 var(--score), var(--primary) var(--score) 100%); }
   .score-marker { position: absolute; top: calc(-10 * var(--u)); left: var(--score); width: calc(4 * var(--u)); height: calc(28 * var(--u)); border-radius: calc(999 * var(--u)); background: var(--white); box-shadow: 0 0 0 calc(2 * var(--u)) var(--black); transform: translateX(-50%); }
   .score-labels { display: flex; justify-content: space-between; margin-top: calc(12 * var(--u)); font-family: var(--mono); font-size: calc(18 * var(--u)); color: var(--muted); }
-  .archetype { margin: calc(12 * var(--u)) 0 0; font-family: var(--sora); font-size: calc(32 * var(--u)); font-weight: 700; color: var(--white); }
+  .archetype { max-width: 100%; margin: calc(12 * var(--u)) 0 0; font-family: var(--sora); font-size: calc(32 * var(--u)); font-weight: 700; color: var(--white); }
 
   /* The receipt's QR, on screen too, for anyone who would rather keep a link
      than a slip of paper. */
@@ -483,15 +483,32 @@
   .option[aria-pressed="true"] { border-color: var(--primary); background: color-mix(in srgb, var(--primary) 12%, var(--elevated)); }
   .option[aria-pressed="true"] .key { background: var(--primary); border-color: var(--primary); color: var(--black); }
   .option:disabled { color: var(--white); cursor: default; }
-  .ask-state { margin: calc(38 * var(--u)) 0 0; font-family: var(--mono); font-size: calc(24 * var(--u)); color: var(--muted); min-height: 1.4em; }
   /* Pinned to the top, so the counter and the bar stay put when a question
      runs to two lines. */
   #ask { align-self: start; margin-top: calc(86 * var(--u)); }
   .options { transition: opacity .3s var(--ease); }
-  #ask[data-writing] .options { opacity: .3; }
-  #ask[data-writing] .ask-actions { visibility: hidden; }
-  #ask[data-writing] .ask-state { color: var(--white); font-size: calc(32 * var(--u)); }
-  .ask-state .loading { padding: 0 0 calc(16 * var(--u)); }
+  /* The wait after the last answer: a ring that turns, a line that changes
+     and the visitor's own answers, so the pause reads as work being done. */
+  .wait-mark { position: relative; width: calc(168 * var(--u)); height: calc(168 * var(--u)); margin: 0 auto; }
+  .wait-ring { position: absolute; inset: 0; width: 100%; height: 100%; animation: wait-spin 1.2s linear infinite; }
+  .wait-ring circle { fill: none; stroke: var(--border); stroke-width: 3; }
+  .wait-ring .arc { stroke: var(--primary); stroke-linecap: round; stroke-dasharray: 72 217; }
+  .wait-logo { position: absolute; inset: 28%; width: 44%; height: 44%; fill: var(--primary); animation: wait-breathe 2.4s var(--ease) infinite; }
+  @keyframes wait-spin { to { transform: rotate(360deg); } }
+  @keyframes wait-breathe { 50% { transform: scale(.88); opacity: .7; } }
+  .wait-line {
+    margin: calc(48 * var(--u)) auto 0; max-width: calc(900 * var(--u)); min-height: 2.5em;
+    font-family: var(--sora); font-weight: 600; font-size: calc(52 * var(--u)); line-height: 1.25; text-wrap: balance;
+  }
+  .wait-label { margin: calc(36 * var(--u)) 0 0; font-family: var(--sora); font-size: calc(22 * var(--u)); color: var(--muted); }
+  .wait-answers {
+    list-style: none; margin: calc(16 * var(--u)) auto 0; padding: 0; max-width: calc(900 * var(--u));
+    display: flex; flex-wrap: wrap; justify-content: center; gap: calc(10 * var(--u));
+  }
+  .wait-answers li {
+    padding: calc(10 * var(--u)) calc(22 * var(--u)); border-radius: 999px; background: var(--elevated); border: 1px solid var(--border);
+    font-size: calc(20 * var(--u)); line-height: 1.3; color: var(--white); animation: fade-up .5s var(--ease) both;
+  }
   .ask-actions { display: flex; justify-content: center; margin-top: calc(26 * var(--u)); }
   .entry-start {
     margin-top: calc(72 * var(--u)); min-height: calc(112 * var(--u));
@@ -541,9 +558,13 @@
       font-size: calc(40 * var(--u));
     }
     .option .key { width: calc(68 * var(--u)); height: calc(68 * var(--u)); font-size: calc(30 * var(--u)); }
-    .ask-state { min-height: calc(132 * var(--u)); margin-top: calc(28 * var(--u)); }
-    #ask[data-writing] .ask-state { font-size: calc(40 * var(--u)); }
-    .ask-actions { margin-top: 0; }
+    .ask-actions { margin-top: calc(28 * var(--u)); }
+
+    .wait-mark { width: calc(220 * var(--u)); height: calc(220 * var(--u)); }
+    .wait-line { font-size: calc(70 * var(--u)); margin-top: calc(64 * var(--u)); }
+    .wait-label { font-size: calc(30 * var(--u)); margin-top: calc(56 * var(--u)); }
+    .wait-answers { gap: calc(14 * var(--u)); }
+    .wait-answers li { font-size: calc(30 * var(--u)); padding: calc(14 * var(--u)) calc(28 * var(--u)); }
     .ask-actions .act { min-height: calc(104 * var(--u)); font-size: calc(36 * var(--u)); padding: 0 calc(64 * var(--u)); }
 
     #result:has(.score[hidden]) .result-handle { font-size: calc(32 * var(--u)); }
@@ -717,10 +738,19 @@
     <h2 class="ask-q" id="askQ"></h2>
   </div>
   <div class="options" id="options" role="group" aria-labelledby="askQ"></div>
-  <p class="ask-state" id="askState" role="status" aria-live="polite"></p>
   <div class="ask-actions">
     <button class="act ghost" id="askBack" type="button" data-snow-catch>Back</button>
   </div>
+</section>
+
+<section class="screen" id="wait">
+  <div class="wait-mark" aria-hidden="true">
+    <svg class="wait-ring" viewBox="0 0 100 100"><circle cx="50" cy="50" r="46"/><circle class="arc" cx="50" cy="50" r="46"/></svg>
+    <svg class="wait-logo"><use href="#logo"/></svg>
+  </div>
+  <p class="wait-line" id="waitLine" role="status" aria-live="polite"></p>
+  <p class="wait-label" id="waitLabel"></p>
+  <ul class="wait-answers" id="waitAnswers"></ul>
 </section>
 
 <section class="screen" id="audit">
@@ -781,7 +811,7 @@
 <script>
 (() => {
   const $ = id => document.getElementById(id);
-  const screens = ['entry', 'pick', 'ask', 'audit', 'result'];
+  const screens = ['entry', 'pick', 'ask', 'wait', 'audit', 'result'];
 
   // Set in the hidden menu. Brings the handle rules and the loader's words,
   // and on the questions pack the scenario to ask.
@@ -793,7 +823,7 @@
     en: {
       question: (i, n) => `Question ${i} of ${n}`,
       back: 'Back',
-      writing: 'Writing your result...',
+      waiting: ['Reading your answers', 'Weighing every choice', 'Writing your result', 'Almost there'],
       failed: 'Back to the start in a few seconds.',
       takeTitle: 'Take it with you',
       takeSub: asked ? 'Scan for your full result.' : 'Scan for your full roast.',
@@ -810,7 +840,7 @@
     ka: {
       question: (i, n) => `კითხვა ${i} / ${n}`,
       back: 'უკან',
-      writing: 'შენს შედეგს ვწერთ...',
+      waiting: ['ვკითხულობთ შენს პასუხებს', 'ვაწონ-ვზომავთ ყველა არჩევანს', 'ვწერთ შენს შედეგს', 'თითქმის მზადაა'],
       failed: 'რამდენიმე წამში თავიდან დავიწყებთ.',
       takeTitle: 'წაიღე თან',
       takeSub: 'დაასკანერე სრული შედეგისთვის.',
@@ -1609,6 +1639,19 @@
     setTimeout(() => stream === src && reset(), 6000);
   }
 
+  // A long word in the display face can outrun the screen, and a word is never
+  // broken, so the title shrinks until its longest word fits.
+  function fitWidth(el) {
+    el.style.fontSize = '';
+    let size = parseFloat(getComputedStyle(el).fontSize);
+    while (el.scrollWidth > el.clientWidth && size > 12) {
+      size *= 0.92;
+      el.style.fontSize = size + 'px';
+    }
+  }
+  // Measured once the faces load, since a fallback font has other widths.
+  document.fonts.ready.then(() => fitWidth(document.querySelector('#entry h1')));
+
   function finish() {
     const url = shareBase.replace(/\/$/, '') + '/' + roast.code;
     $('resultHandle').textContent = shown(roast.handle);
@@ -1628,31 +1671,42 @@
     $('note').textContent = '';
     resultWait = twoMinutes;
     show('result');
+    fitWidth($('archetype'));
   }
 
   // The questions pack asks the scenario one question at a time. A tap
   // answers and moves on, Back takes the last answer back, and the last
-  // answer sends them all.
+  // answer sends them all. A scenario with a pool draws its questions afresh
+  // on every start, so the next visitor in the queue gets other ones.
+  const asks = asked && (asked.ask || asked.questions.length);
   const quiz = asked && {
-    at: 0, picked: [], src: null, moving: null,
+    at: 0, picked: [], order: [], src: null, moving: null,
 
     begin() {
       this.stop();
       this.at = 0;
       this.picked = [];
+      this.order = asked.questions.map((_, i) => i);
+      if (asked.ask) {
+        for (let i = this.order.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [this.order[i], this.order[j]] = [this.order[j], this.order[i]];
+        }
+        this.order.length = asked.ask;
+      }
       show('ask');
       this.draw();
     },
 
+    question(i) { return asked.questions[this.order[i]]; },
+
     draw() {
-      const q = asked.questions[this.at];
-      $('askCount').textContent = t.question(this.at + 1, asked.questions.length);
+      const q = this.question(this.at);
+      $('askCount').textContent = t.question(this.at + 1, asks);
       [...$('askProgress').children].forEach((seg, i) => {
         seg.dataset.state = i < this.at ? 'done' : i === this.at ? 'active' : '';
       });
       $('askQ').textContent = q.text;
-      $('askState').textContent = '';
-      $('ask').removeAttribute('data-writing');
       $('askBack').disabled = false;
       $('options').innerHTML = '';
       q.options.forEach((o, i) => {
@@ -1682,7 +1736,7 @@
       for (const o of $('options').children) o.setAttribute('aria-pressed', String(o === b));
       this.moving = setTimeout(() => {
         this.moving = null;
-        if (this.at + 1 < asked.questions.length) {
+        if (this.at + 1 < asks) {
           this.at++;
           this.draw();
         } else {
@@ -1698,13 +1752,29 @@
       this.draw();
     },
 
+    // The wait screen plays the scenario's own lines, or the stand's, over
+    // the visitor's answers. It stays up at least long enough to read, so a
+    // result that comes back at once still lands after a beat.
     send() {
-      for (const o of $('options').children) o.disabled = true;
-      $('askBack').disabled = true;
-      $('ask').setAttribute('data-writing', '');
-      $('askState').innerHTML = `<span class="loading" aria-hidden="true"><i></i><i></i><i></i></span>${esc(t.writing)}`;
-      for (const seg of $('askProgress').children) seg.dataset.state = 'done';
-      const src = new EventSource('/api/roast?answers=' + this.picked.join(',') + location.search.replace('?', '&'));
+      const lines = asked.waiting && asked.waiting.length ? asked.waiting : t.waiting;
+      $('waitLabel').textContent = asked.result.answers;
+      $('waitAnswers').innerHTML = this.picked
+        .map((a, i) => `<li style="animation-delay:${400 + i * 90}ms">${esc(this.question(i).options[a].text)}</li>`).join('');
+      let at = 0;
+      const say = () => {
+        const el = $('waitLine');
+        el.textContent = lines[at++ % lines.length];
+        el.style.animation = 'none';
+        void el.offsetWidth;
+        el.style.animation = '';
+      };
+      say();
+      this.cycle = setInterval(say, 2400);
+      show('wait');
+
+      const started = Date.now();
+      const drawn = asked.ask ? '&questions=' + this.order.join(',') : '';
+      const src = new EventSource('/api/roast?answers=' + this.picked.join(',') + drawn + location.search.replace('?', '&'));
       this.src = stream = src;
       src.onmessage = e => {
         const u = JSON.parse(e.data);
@@ -1712,7 +1782,7 @@
           src.close();
           this.src = stream = null;
           roast = u.roast;
-          finish();
+          this.landing = setTimeout(() => { this.stop(); finish(); }, Math.max(0, 2600 - (Date.now() - started)));
         }
         if (u.phase === 'error') this.fail(src, u.error);
         resetIdleTimer();
@@ -1722,20 +1792,22 @@
 
     fail(src, message) {
       src.close();
-      $('ask').removeAttribute('data-writing');
-      $('askState').textContent = message + ' ' + t.failed;
+      clearInterval(this.cycle);
+      $('waitLine').textContent = message + ' ' + t.failed;
       setTimeout(() => stream === src && reset(), 6000);
     },
 
     stop() {
       clearTimeout(this.moving);
+      clearTimeout(this.landing);
+      clearInterval(this.cycle);
       this.moving = null;
       if (this.src) this.src.close();
       this.src = null;
     },
   };
   if (quiz) {
-    for (let i = 0; i < asked.questions.length; i++) $('askProgress').append(document.createElement('span'));
+    for (let i = 0; i < asks; i++) $('askProgress').append(document.createElement('span'));
     $('begin').addEventListener('click', () => quiz.begin());
     $('askBack').addEventListener('click', () => quiz.back());
   }

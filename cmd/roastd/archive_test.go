@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -15,9 +16,19 @@ import (
 
 func TestEveryRoastIsSavedForItsSharePage(t *testing.T) {
 	got := make(chan map[string]entry, 1)
+	synced := make(chan string, 1)
 	strapi := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path != "/api/roast-entries" || r.Header.Get("Authorization") != "Bearer strapi-token" {
-			t.Errorf("unexpected request %s %s", r.URL.Path, r.Header.Get("Authorization"))
+		if r.Header.Get("Authorization") != "Bearer strapi-token" {
+			t.Errorf("unexpected token on %s", r.URL.Path)
+		}
+		if r.URL.Path == "/api/roaster/events/tbilisi-dev-days" {
+			raw, _ := io.ReadAll(r.Body)
+			w.WriteHeader(http.StatusNoContent)
+			synced <- string(raw)
+			return
+		}
+		if r.URL.Path != "/api/roast-entries" {
+			t.Errorf("unexpected request %s", r.URL.Path)
 		}
 		var body map[string]entry
 		json.NewDecoder(r.Body).Decode(&body)
@@ -27,7 +38,7 @@ func TestEveryRoastIsSavedForItsSharePage(t *testing.T) {
 	defer strapi.Close()
 
 	a := archive{next: roast.Demo{}, url: strapi.URL + "/", token: "strapi-token"}
-	r, err := a.Roast(context.Background(), roast.Request{Handle: "octocat", Event: "tbilisi-dev-days", Terminal: "007"}, func(roast.Update) {})
+	r, err := a.Roast(context.Background(), roast.Request{Handle: "octocat", Pack: roast.GitHub, Event: "tbilisi-dev-days", EventName: "Tbilisi Dev Days", Terminal: "007"}, func(roast.Update) {})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -43,6 +54,14 @@ func TestEveryRoastIsSavedForItsSharePage(t *testing.T) {
 		}
 	case <-time.After(5 * time.Second):
 		t.Fatal("the roast was never sent to Strapi")
+	}
+	select {
+	case body := <-synced:
+		if body != `{"name":"Tbilisi Dev Days","pack":"github"}` {
+			t.Errorf("a roast's event should sync its pack and no scenario, got %s", body)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("the roast's event was never synced")
 	}
 }
 
@@ -129,7 +148,15 @@ func TestShutdownStopsTheWaitForAnEntry(t *testing.T) {
 
 func TestAQuestionsRoastSavesItsScenarioAndAnswers(t *testing.T) {
 	got := make(chan entry, 1)
+	synced := make(chan eventSync, 2)
 	strapi := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/api/roaster/events/meetup" {
+			var s eventSync
+			json.NewDecoder(r.Body).Decode(&s)
+			w.WriteHeader(http.StatusNoContent)
+			synced <- s
+			return
+		}
 		var body map[string]entry
 		json.NewDecoder(r.Body).Decode(&body)
 		w.WriteHeader(http.StatusCreated)
@@ -139,11 +166,16 @@ func TestAQuestionsRoastSavesItsScenarioAndAnswers(t *testing.T) {
 
 	sc := event.Scenario{
 		Key:       "role",
+		Name:      "როლი",
+		Lang:      "ka",
+		Result:    event.Result{Verdict: "დასკვნა"},
 		Questions: []event.Question{{Text: "How do you start?", Options: []event.Option{{Text: "Write code", Points: map[string]int{"b": 1}}, {Text: "Sketch it"}}}},
 		Outcomes:  []event.Outcome{{Key: "b", Label: "Backend", Verdict: "Behind the screen."}},
 	}
-	a := archive{next: questions.Audit{}, url: strapi.URL, token: "t"}
-	if _, err := a.Roast(context.Background(), roast.Request{Handle: "role", Event: "meetup", Scenario: &sc, Answers: []int{0}}, func(roast.Update) {}); err != nil {
+	bg := &background{ctx: context.Background()}
+	a := archive{next: questions.Audit{}, url: strapi.URL, token: "t", bg: bg, sent: &sentEvents{}}
+	req := roast.Request{Handle: "role", Pack: roast.Questions, Event: "meetup", Scenario: &sc, Answers: []int{0}}
+	if _, err := a.Roast(context.Background(), req, func(roast.Update) {}); err != nil {
 		t.Fatal(err)
 	}
 	select {
@@ -153,6 +185,26 @@ func TestAQuestionsRoastSavesItsScenarioAndAnswers(t *testing.T) {
 		}
 	case <-time.After(5 * time.Second):
 		t.Fatal("the roast was never sent to Strapi")
+	}
+	bg.wg.Wait()
+	select {
+	case s := <-synced:
+		w := s.Scenario
+		if s.Pack != roast.Questions || w == nil || w.Key != "role" || w.Lang != "ka" || w.Name != "როლი" || w.Verdict != "დასკვნა" || w.Answers != "Your answers" {
+			t.Errorf("the event should learn the pack and the scenario's words, filled where left out, got %+v %+v", s, w)
+		}
+	default:
+		t.Fatal("the event was never synced")
+	}
+
+	// A second visitor on the same scenario changes nothing to sync.
+	if _, err := a.Roast(context.Background(), req, func(roast.Update) {}); err != nil {
+		t.Fatal(err)
+	}
+	<-got
+	bg.wg.Wait()
+	if len(synced) != 0 {
+		t.Errorf("an unchanged event synced again")
 	}
 }
 

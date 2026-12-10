@@ -13,6 +13,7 @@ type Request struct {
 	Handle        string `json:"handle"`
 	Pack          string `json:"pack,omitempty"`
 	Event         string `json:"event,omitempty"`
+	EventName     string `json:"eventName,omitempty"` // how the event reads, for the record the share page keeps
 	Terminal      string `json:"terminal,omitempty"` // the number printed on the receipt
 	ModelProvider string `json:"modelProvider,omitempty"`
 

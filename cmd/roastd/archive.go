@@ -8,7 +8,9 @@ import (
 	"io"
 	"log/slog"
 	"net/http"
+	"net/url"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/upgaming/roaster/internal/roast"
@@ -24,6 +26,9 @@ type archive struct {
 	token string // a Strapi API token allowed to create roast entries and mark them printed
 	http  *http.Client
 	bg    *background
+	// sent remembers what each event last told Strapi, so a busy event
+	// syncs once per change rather than once per roast. Nil syncs every time.
+	sent *sentEvents
 }
 
 type entry struct {
@@ -69,6 +74,9 @@ func (a archive) Roast(ctx context.Context, req roast.Request, emit func(roast.U
 		Exhibit: r.Exhibit, Heat: r.Heat, Feed: feed, Scenario: r.Scenario, Answers: r.Answers,
 	}
 	a.bg.run(func() { a.save(e) })
+	if req.Event != "" {
+		a.bg.run(func() { a.syncEvent(req) })
+	}
 	return r, nil
 }
 
@@ -204,4 +212,110 @@ func errOr(err error, fallback string) string {
 		return err.Error()
 	}
 	return fallback
+}
+
+// eventSync is what the event record learns from a roast: the pack the stand
+// runs, for an event Strapi has not seen yet, and the scenario's own words, so
+// the share page can show any scenario in its language.
+type eventSync struct {
+	Name     string         `json:"name,omitempty"`
+	Pack     string         `json:"pack"`
+	Scenario *scenarioWords `json:"scenario,omitempty"`
+}
+
+type scenarioWords struct {
+	Key       string `json:"key"`
+	Name      string `json:"name"`
+	Lang      string `json:"lang"`
+	Title     string `json:"title,omitempty"`
+	Verdict   string `json:"verdict"`
+	Strengths string `json:"strengths"`
+	Actions   string `json:"actions"`
+	Answers   string `json:"answers"`
+}
+
+func syncFor(req roast.Request) eventSync {
+	s := eventSync{Name: req.EventName, Pack: req.Pack}
+	if req.Scenario != nil {
+		sc := *req.Scenario
+		sc.Normalise()
+		r := sc.Result
+		s.Scenario = &scenarioWords{
+			Key: sc.Key, Name: sc.Name, Lang: sc.Lang, Title: r.Title,
+			Verdict: r.Verdict, Strengths: r.Strengths, Actions: r.Actions, Answers: r.Answers,
+		}
+	}
+	return s
+}
+
+type sentEvents struct {
+	mu   sync.Mutex
+	last map[string]string
+}
+
+func (s *sentEvents) same(key, body string) bool {
+	if s == nil {
+		return false
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.last[key] == body
+}
+
+func (s *sentEvents) remember(key, body string) {
+	if s == nil {
+		return
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.last == nil {
+		s.last = map[string]string{}
+	}
+	s.last[key] = body
+}
+
+// syncEvent creates or updates the roast's event in Strapi. Like save, it
+// never holds the stand up, and a Strapi that cannot take it yet costs the
+// share page its scenario headings, not the roast.
+func (a archive) syncEvent(req roast.Request) {
+	body, err := json.Marshal(syncFor(req))
+	if err != nil {
+		slog.Error("event sync", "event", req.Event, "err", err)
+		return
+	}
+	key := req.Event
+	if req.Scenario != nil {
+		key += "/" + req.Scenario.Key
+	}
+	if a.sent.same(key, string(body)) {
+		return
+	}
+
+	ctx, cancel := context.WithTimeout(a.bg.context(), 10*time.Second)
+	defer cancel()
+	httpReq, err := http.NewRequestWithContext(ctx, http.MethodPost,
+		strings.TrimRight(a.url, "/")+"/api/roaster/events/"+url.PathEscape(req.Event), bytes.NewReader(body))
+	if err != nil {
+		slog.Error("event sync", "event", req.Event, "err", err)
+		return
+	}
+	httpReq.Header.Set("Content-Type", "application/json")
+	httpReq.Header.Set("Authorization", "Bearer "+a.token)
+	client := a.http
+	if client == nil {
+		client = http.DefaultClient
+	}
+	res, err := client.Do(httpReq)
+	if err != nil {
+		slog.Error("event sync", "event", req.Event, "err", err)
+		return
+	}
+	reply, _ := io.ReadAll(io.LimitReader(res.Body, 4<<10))
+	res.Body.Close()
+	if res.StatusCode >= 300 {
+		slog.Error("event sync", "event", req.Event, "err", fmt.Sprintf("Strapi answered %d: %s", res.StatusCode, reply))
+		return
+	}
+	a.sent.remember(key, string(body))
+	slog.Info("event sync", "event", req.Event)
 }

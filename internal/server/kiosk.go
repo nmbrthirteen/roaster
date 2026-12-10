@@ -96,12 +96,24 @@ func (s *Server) audit(w http.ResponseWriter, r *http.Request) {
 		ModelProvider: s.st.config().ModelProvider,
 	}
 	ev := s.pick(r)
-	req.Event = ev.Code
+	req.Event, req.EventName = ev.Code, ev.Name
 	if req.Pack == roast.Questions {
 		sc, ok := ev.Scenario(s.st.config().Scenario)
 		answers, err := parseAnswers(r.URL.Query().Get("answers"))
 		if !ok || err != nil {
 			http.Error(w, "missing scenario or answers", http.StatusBadRequest)
+			return
+		}
+		// A scenario with a pool sends only the questions this visitor drew.
+		var picks []int
+		if q := r.URL.Query().Get("questions"); q != "" {
+			if picks, err = parseAnswers(q); err != nil {
+				http.Error(w, "bad questions", http.StatusBadRequest)
+				return
+			}
+		}
+		if sc, err = sc.Draw(picks); err != nil {
+			http.Error(w, err.Error(), http.StatusBadRequest)
 			return
 		}
 		// The scenario's key stands in for a handle: there is no account.
@@ -266,7 +278,8 @@ func qr(w http.ResponseWriter, r *http.Request) {
 	w.Write(png)
 }
 
-// parseAnswers reads the option picked for each question, as "0,2,1".
+// parseAnswers reads the option picked for each question, as "0,2,1". The
+// questions a visitor drew from a pool come the same way.
 func parseAnswers(v string) ([]int, error) {
 	if v == "" {
 		return nil, fmt.Errorf("no answers")

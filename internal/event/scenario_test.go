@@ -58,16 +58,68 @@ func TestATieGoesToTheOutcomeListedFirst(t *testing.T) {
 	}
 }
 
+func TestAPoolScenarioIsDrawnDownToTheQuestionsAsked(t *testing.T) {
+	sc := quiz()
+	for i := range 13 {
+		sc.Questions = append(sc.Questions, Question{Text: "Extra?", Options: sc.Questions[i%2].Options})
+	}
+	sc.Ask = 2
+	if err := sc.Check(); err != nil {
+		t.Fatalf("a pool of 15 asking 2: %v", err)
+	}
+
+	drawn, err := sc.Draw([]int{1, 0})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if drawn.Ask != 0 || len(drawn.Questions) != 2 || drawn.Questions[0].Text != "Tests?" {
+		t.Fatalf("Draw = ask %d, %d questions starting %q", drawn.Ask, len(drawn.Questions), drawn.Questions[0].Text)
+	}
+	if err := drawn.Check(); err != nil {
+		t.Errorf("the drawn scenario fails Check: %v", err)
+	}
+	// Read on the original order these answers would land on tab.
+	if got := drawn.Pick([]int{0, 1}).Key; got != "careful" {
+		t.Errorf("Pick on the drawn questions = %q, want careful", got)
+	}
+	if len(sc.Questions) != 15 {
+		t.Errorf("Draw changed the pool to %d questions", len(sc.Questions))
+	}
+
+	for name, picks := range map[string][]int{
+		"too few":     {0},
+		"repeated":    {3, 3},
+		"out of pool": {0, 15},
+		"negative":    {-1, 0},
+	} {
+		if _, err := sc.Draw(picks); err == nil {
+			t.Errorf("%s: Draw(%v) passed", name, picks)
+		}
+	}
+
+	all := quiz()
+	if _, err := all.Draw([]int{0}); err == nil {
+		t.Error("a scenario that asks everything took picks")
+	}
+	if got, err := all.Draw(nil); err != nil || len(got.Questions) != 2 {
+		t.Errorf("Draw(nil) = %d questions, %v", len(got.Questions), err)
+	}
+}
+
 func TestCheckRefusesAScenarioAVisitorCouldGetStuckIn(t *testing.T) {
 	for name, broke := range map[string]func(*Scenario){
-		"no questions":         func(sc *Scenario) { sc.Questions = nil },
-		"one option":           func(sc *Scenario) { sc.Questions[0].Options = sc.Questions[0].Options[:1] },
-		"no outcomes":          func(sc *Scenario) { sc.Outcomes = nil },
-		"points to nowhere":    func(sc *Scenario) { sc.Questions[0].Options[0].Points = map[string]int{"ghost": 1} },
-		"outcome sans verdict": func(sc *Scenario) { sc.Outcomes[0].Verdict = "" },
-		"model with no voice":  func(sc *Scenario) { sc.Result.Writer = WriterModel },
-		"unknown language":     func(sc *Scenario) { sc.Lang = "fr" },
-		"duplicate outcome":    func(sc *Scenario) { sc.Outcomes[1].Key = sc.Outcomes[0].Key },
+		"no questions":          func(sc *Scenario) { sc.Questions = nil },
+		"one option":            func(sc *Scenario) { sc.Questions[0].Options = sc.Questions[0].Options[:1] },
+		"no outcomes":           func(sc *Scenario) { sc.Outcomes = nil },
+		"points to nowhere":     func(sc *Scenario) { sc.Questions[0].Options[0].Points = map[string]int{"ghost": 1} },
+		"outcome sans verdict":  func(sc *Scenario) { sc.Outcomes[0].Verdict = "" },
+		"model with no voice":   func(sc *Scenario) { sc.Result.Writer = WriterModel },
+		"unknown language":      func(sc *Scenario) { sc.Lang = "fr" },
+		"duplicate outcome":     func(sc *Scenario) { sc.Outcomes[1].Key = sc.Outcomes[0].Key },
+		"blank waiting line":    func(sc *Scenario) { sc.Waiting = []string{"Reading", " "} },
+		"asks more than it has": func(sc *Scenario) { sc.Ask = 3 },
+		"asks a negative count": func(sc *Scenario) { sc.Ask = -1 },
+		"unknown receipt":       func(sc *Scenario) { sc.Result.Receipt = "tiny" },
 	} {
 		sc := quiz()
 		broke(&sc)
