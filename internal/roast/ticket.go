@@ -161,7 +161,7 @@ func (r Roast) brief(ev event.Event, sc event.Scenario, title, terminal string) 
 	if len(r.Actions) > 0 {
 		d.Add(gap, receipt.Section{Label: sc.Result.Actions}, receipt.Para{Value: r.Actions[0], Mark: "[ ] "})
 	}
-	r.stub(d, ev)
+	r.compactStub(d, ev)
 	return d
 }
 
@@ -206,6 +206,32 @@ func (r Roast) stub(d *receipt.Doc, ev event.Event) {
 	}
 	// The count belongs to the event, not the person. Everyone standing at the
 	// same stand is looking at the same open roles.
+	hiring := r.Hiring
+	if hiring == "" {
+		hiring = ev.Receipt.Hiring
+	}
+	if hiring != "" {
+		d.Add(receipt.Text{Value: hiring, Style: center})
+	}
+	d.Add(receipt.Cut{})
+}
+
+// compactStub is the stub for the short receipt: the same QR, link and
+// hiring lines with single feeds between them and a smaller code, which a
+// phone still reads from the paper.
+func (r Roast) compactStub(d *receipt.Doc, ev event.Event) {
+	share := ev.ShareURL(r.Code)
+	d.Add(
+		gap,
+		receipt.QR{Data: share + "?s=receipt", Size: 4},
+		receipt.Text{Value: ev.Receipt.CTA, Style: center},
+		receipt.Text{Value: trimScheme(share), Style: center},
+		gap,
+		receipt.Tear{},
+	)
+	if ev.Receipt.Stub != "" {
+		d.Add(receipt.Text{Value: ev.Receipt.Stub, Style: bold})
+	}
 	hiring := r.Hiring
 	if hiring == "" {
 		hiring = ev.Receipt.Hiring

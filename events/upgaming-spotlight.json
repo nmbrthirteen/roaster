@@ -5,7 +5,7 @@
     "github"
   ],
   "receipt": {
-    "title": "შერეკილობის ცნობა",
+    "title": "თეთრი ბარათი",
     "logo": "logo",
     "rule": "-",
     "heavy": "=",
@@ -40,7 +40,7 @@
         "writer": "model",
         "voice": "An official certificate of craziness from a deadpan clinic. Dry, bureaucratic, medical wording, playful underneath. The diagnosis is secretly a compliment: being unreasonable is how new things get built. Never mock mental illness; the joke is about ambition, never about health.",
         "receipt": "short",
-        "title": "შერეკილობის ცნობა",
+        "title": "თეთრი ბარათი",
         "verdict": "დიაგნოზი",
         "strengths": "განსაკუთრებული უნარი",
         "actions": "რეკომენდაცია",
