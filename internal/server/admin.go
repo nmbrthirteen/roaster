@@ -95,6 +95,7 @@ func (s *Server) adminRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("/admin/shutdown", s.post(s.adminShutdown))
 	mux.HandleFunc("/admin/signout", s.post(s.adminSignOut))
 	mux.HandleFunc("/admin/update", s.guard(s.adminUpdate))
+	mux.HandleFunc("/admin/update/progress", s.guard(s.adminUpdateProgress))
 }
 
 func (s *Server) adminState(w http.ResponseWriter, r *http.Request) {
@@ -432,7 +433,15 @@ func (s *Server) adminUpdateCheck(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
+// adminUpdateApply starts the install and answers at once. A download can
+// take minutes on venue Wi-Fi, longer than anyone watches a request, so the
+// menu follows it on /admin/update/progress instead of holding a request open.
 func (s *Server) adminUpdateApply(w http.ResponseWriter, r *http.Request) {
+	if s.install.busy() {
+		w.WriteHeader(http.StatusAccepted)
+		fmt.Fprint(w, "Already installing.")
+		return
+	}
 	checkCtx, cancel := context.WithTimeout(r.Context(), 15*time.Second)
 	rel, err := update.Check(checkCtx)
 	cancel()
@@ -444,28 +453,49 @@ func (s *Server) adminUpdateApply(w http.ResponseWriter, r *http.Request) {
 		fmt.Fprintf(w, "Already on %s.", version.Version)
 		return
 	}
-
 	exe, err := os.Executable()
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return
 	}
+	if !s.install.start(rel.Tag) {
+		w.WriteHeader(http.StatusAccepted)
+		fmt.Fprint(w, "Already installing.")
+		return
+	}
+	go s.runInstall(rel, filepath.Dir(exe))
+	w.WriteHeader(http.StatusAccepted)
+	fmt.Fprintf(w, "Installing %s.", rel.Tag)
+}
 
-	applyCtx, cancel := context.WithTimeout(r.Context(), 5*time.Minute)
+func (s *Server) adminUpdateProgress(w http.ResponseWriter, r *http.Request) {
+	writeJSON(w, s.install.snapshot())
+}
+
+// runInstall downloads and swaps the release, then reboots or restarts onto
+// it. It outlives the request that started it on purpose.
+func (s *Server) runInstall(rel update.Release, dir string) {
+	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Minute)
 	defer cancel()
-	res, err := update.Apply(applyCtx, rel, filepath.Dir(exe))
+	log.Printf("update: installing %s into %s", rel.Tag, dir)
+	res, err := update.ApplyWith(ctx, rel, dir, s.install.report)
 	if err != nil {
-		http.Error(w, err.Error(), http.StatusBadGateway)
+		log.Printf("update: %s failed: %v", rel.Tag, err)
+		s.install.fail(err)
 		return
 	}
-
 	if res.NeedsReboot {
-		fmt.Fprintf(w, "Updated to %s. Rebooting.", res.Version)
-		go rebootSoon()
+		log.Printf("update: %s installed, rebooting", res.Version)
+		s.install.finish(fmt.Sprintf("Updated to %s. Rebooting.", res.Version))
+		// Long enough for the menu's next poll to show the line above.
+		time.Sleep(2 * time.Second)
+		rebootSoon()
 		return
 	}
-	fmt.Fprintf(w, "Updated to %s. Restarting.", res.Version)
-	go exitSoon()
+	log.Printf("update: %s installed, restarting", res.Version)
+	s.install.finish(fmt.Sprintf("Updated to %s. Restarting.", res.Version))
+	time.Sleep(2 * time.Second)
+	exitSoon()
 }
 
 // exitSoon lets the reply reach the browser before the process goes away. The

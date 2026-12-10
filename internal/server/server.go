@@ -50,6 +50,8 @@ type Server struct {
 	designer *template.Template
 	kiosk    *template.Template
 
+	install installJob // the update the hidden menu started, if any
+
 	pinMu    sync.Mutex
 	pinFails map[string]*pinRecord // by remote host
 	now      func() time.Time      // replaced by tests

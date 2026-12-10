@@ -12,7 +12,9 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"strings"
 	"testing"
+	"time"
 )
 
 func TestNewer(t *testing.T) {
@@ -327,4 +329,86 @@ func mustRead(t *testing.T, path string) []byte {
 		t.Fatal(err)
 	}
 	return data
+}
+
+func TestApplyReportsEachStepAndDownload(t *testing.T) {
+	withWindows(t)
+	srv := newServer(t, []byte("new kiosk"), []byte("new roaster"))
+	withFakeAPI(t, srv.URL)
+	dir := t.TempDir()
+	mustWrite(t, filepath.Join(dir, "kiosk.exe"), []byte("old kiosk"))
+	mustWrite(t, filepath.Join(dir, "roaster.exe"), []byte("old roaster"))
+
+	rel, err := Check(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	var steps []string
+	downloaded := map[string]int64{}
+	if _, err := ApplyWith(context.Background(), rel, dir, func(p Progress) {
+		if p.Step == "downloading" {
+			downloaded[p.File] = p.Done
+			return
+		}
+		steps = append(steps, p.Step)
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if strings.Join(steps, ", ") != "checking the signature, swapping the files" {
+		t.Errorf("steps = %q", steps)
+	}
+	if downloaded["kiosk.exe"] != int64(len("new kiosk")) || downloaded["roaster.exe"] != int64(len("new roaster")) {
+		t.Errorf("download progress = %v", downloaded)
+	}
+}
+
+// A download that stops sending gives up on its own and leaves the install
+// as it was, rather than holding the hidden menu on "Installing" forever.
+func TestADownloadThatStallsFailsAndChangesNothing(t *testing.T) {
+	withWindows(t)
+	prev := stallAfter
+	stallAfter = 200 * time.Millisecond
+	t.Cleanup(func() { stallAfter = prev })
+
+	srv := newServer(t, []byte("new kiosk"), []byte("new roaster"))
+	withFakeAPI(t, srv.URL)
+	release := make(chan struct{})
+	stall := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Length", "1000")
+		w.Write([]byte("half"))
+		w.(http.Flusher).Flush()
+		<-release
+	}))
+	// Cleanups run last first: the handler is let go before Close waits on it.
+	t.Cleanup(stall.Close)
+	t.Cleanup(func() { close(release) })
+
+	dir := t.TempDir()
+	mustWrite(t, filepath.Join(dir, "kiosk.exe"), []byte("old kiosk"))
+	mustWrite(t, filepath.Join(dir, "roaster.exe"), []byte("old roaster"))
+	rel, err := Check(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	rel.KioskURL = stall.URL
+
+	done := make(chan error, 1)
+	go func() {
+		_, err := Apply(context.Background(), rel, dir)
+		done <- err
+	}()
+	select {
+	case err := <-done:
+		if err == nil || !strings.Contains(err.Error(), "stopped") {
+			t.Fatalf("Apply = %v, want a stalled download", err)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("Apply hung on a stalled download")
+	}
+	if got, _ := os.ReadFile(filepath.Join(dir, "kiosk.exe")); string(got) != "old kiosk" {
+		t.Errorf("kiosk.exe = %q, want it untouched", got)
+	}
+	if _, err := os.Stat(filepath.Join(dir, "kiosk.exe.new")); !os.IsNotExist(err) {
+		t.Errorf("the half download was left behind")
+	}
 }
