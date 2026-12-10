@@ -2727,7 +2727,7 @@
   sc.fillStyle = glow;
   sc.fillRect(0, 0, 32, 32);
 
-  let width = 0, height = 0, dpr = 1, size = 1, flakes = [], frame = 0, last = 0, lastScan = 0;
+  let width = 0, height = 0, dpr = 1, size = 1, flakes = [], frame = 0, last = 0, lastScan = 0, ground = null;
 
   // Most flakes are far and small; the nearest few are big, faint and out of
   // focus.
@@ -2751,21 +2751,24 @@
   const caps = new WeakMap();
   let surfaces = [];
 
-  const createCap = span => {
+  // ground is the drift along the foot of the screen: flat to both edges, no
+  // icicles, starting low so it is seen to grow. Its peak, lumps included,
+  // stays inside the page's bottom margin, under no text or button.
+  const createCap = (span, ground) => {
     const count = Math.max(2, Math.ceil(span / STEP) + 1);
-    const peak = Math.min(22 * size, Math.max(4 * size, span * 0.06));
-    const fill = between(0.3, 0.55);
+    const peak = ground ? 34 * size : Math.min(22 * size, Math.max(4 * size, span * 0.06));
+    const fill = ground ? between(0.28, 0.34) : between(0.3, 0.55);
     const waves = [0, 1, 2].map(i => ({ freq: (i + 1) * between(1.5, 3.5), phase: Math.random() * Math.PI * 2, amp: 0.18 / (i + 1) }));
     const heights = new Float32Array(count), limits = new Float32Array(count);
     for (let i = 0; i < count; i++) {
       const t = i / (count - 1);
       let lumps = 1;
       for (const w of waves) lumps += w.amp * Math.sin(t * w.freq * Math.PI * 2 + w.phase);
-      limits[i] = peak * taper(t) * lumps;
+      limits[i] = peak * (ground ? 1 : taper(t)) * lumps;
       heights[i] = limits[i] * fill;
     }
     const icicles = [];
-    if (span >= 140) {
+    if (span >= 140 && !ground) {
       const n = 1 + Math.floor(Math.random() * 3);
       for (let i = 0; i < n; i++) {
         const t = i === 2 ? between(0.35, 0.65) : i === 0 ? between(0.06, 0.2) : between(0.8, 0.94);
@@ -2783,12 +2786,12 @@
     return cap;
   };
 
-  const addSnow = (cap, x, amount) => {
-    const center = x / STEP, reach = Math.ceil(SPREAD * 3 / STEP);
+  const addSnow = (cap, x, amount, spread = SPREAD) => {
+    const center = x / STEP, reach = Math.ceil(spread * 3 / STEP);
     const to = Math.min(cap.heights.length - 1, Math.ceil(center + reach));
     for (let i = Math.max(0, Math.floor(center - reach)); i <= to; i++) {
       const dist = (i - center) * STEP;
-      cap.heights[i] = Math.min(cap.limits[i], cap.heights[i] + amount * Math.exp(-(dist * dist) / (2 * SPREAD * SPREAD)));
+      cap.heights[i] = Math.min(cap.limits[i], cap.heights[i] + amount * Math.exp(-(dist * dist) / (2 * spread * spread)));
     }
     cap.dirty = true;
   };
@@ -2904,6 +2907,7 @@
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     dctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     flakes = Array.from({ length: 28 }, () => spawn(Math.random() * height));
+    ground = createCap(width, true);
     for (const s of surfaces) if (s.cap) s.cap.dirty = true;
   };
 
@@ -2927,10 +2931,22 @@
       else if (f.x < -20) f.x += width + 40;
       const x = f.x + Math.sin(t * f.swayFreq + f.phase) * f.sway;
       if (f.y > height + 10 || landed(x, prevY, f.y, f.r * 0.6)) { flakes[i] = spawn(-10); continue; }
+      // Whatever reaches the foot of the screen settles there, spread wide so
+      // the ground rises evenly rather than in spikes.
+      const floor = height - heightAt(ground, x);
+      if (prevY < floor && f.y >= floor) {
+        addSnow(ground, x, f.r * 3, 18 * size);
+        flakes[i] = spawn(-10);
+        continue;
+      }
       const s = f.r * 3;
       ctx.globalAlpha = f.alpha;
       ctx.drawImage(sprite, x - s / 2, f.y - s / 2, s, s);
     }
+    // Drawn with the flakes, under the screens, so it never covers a button.
+    if (ground.dirty) render(ground);
+    ctx.globalAlpha = 1;
+    ctx.drawImage(ground.image, -PAD, height - ground.peak - PAD, ground.span + PAD * 2, ground.peak + PAD + HANG);
 
     dctx.clearRect(0, 0, width, height);
     for (const s of surfaces) {
