@@ -94,6 +94,10 @@ func (a Audit) Roast(ctx context.Context, req roast.Request, emit func(roast.Upd
 		Outcome:   out.Key,
 		Comment:   out.Comment,
 	}
+	// A media file name only exists on the stand; the share page needs a URL.
+	if strings.HasPrefix(out.Image, "https://") {
+		r.Image = out.Image
+	}
 	emit(roast.Update{Phase: roast.PhaseVerdict, Verdict: page.Verdict})
 	emit(roast.Update{Phase: roast.PhaseDone, Roast: &r})
 	return r, nil

@@ -82,8 +82,10 @@ type Roast struct {
 	Scenario string    `json:"scenario,omitempty"`
 	Answers  []Finding `json:"answers,omitempty"`
 
-	// Outcome is the key of the outcome a questions roast landed on, and
-	// Comment that outcome's comment line.
+	// Outcome is the key of the outcome a questions roast landed on, Comment
+	// that outcome's comment line, and Image its picture when it is an https
+	// URL the share page can show.
 	Outcome string `json:"outcome,omitempty"`
 	Comment string `json:"comment,omitempty"`
+	Image   string `json:"image,omitempty"`
 }
