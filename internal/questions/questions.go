@@ -18,26 +18,48 @@ import (
 	"github.com/upgaming/roaster/internal/verdict"
 )
 
-// A short page with no account to read; the visitor is watching a spinner.
-const writeTimeout = 25 * time.Second
+const (
+	// A short page with no account to read; the visitor is watching a spinner.
+	writeTimeout = 25 * time.Second
+	// A pick that takes longer than this loses to the points, which are instant.
+	pickTimeout = 2 * time.Second
+)
 
 var ErrNoScenario = errors.New("this stand has no questions set up for its event")
 
+// Picker chooses the outcome that fits the answers, by key. The answers have
+// passed Scenario.Answered.
+type Picker interface {
+	Pick(ctx context.Context, sc event.Scenario, answers []int) (string, error)
+}
+
 // Audit is the questions pack's provider. It runs the same on the stand in
-// demo mode and on the roast service, which adds a Writer.
+// demo mode and on the roast service, which adds a Writer or a Picker.
 type Audit struct {
 	// Writer rewrites the picked outcome in the scenario's voice. Nil, or a
 	// scenario that asks for its outcomes as written, prints the outcome.
 	Writer verdict.Writer
 
-	Timeout time.Duration
-	Now     func() time.Time
+	// Picker chooses the outcome in place of the points, and the outcome then
+	// prints as written. A picker that fails or is slow falls back to the
+	// points.
+	Picker Picker
+
+	Timeout     time.Duration
+	PickTimeout time.Duration
+	Now         func() time.Time
 }
 
 // WithWriter is this audit with the result written by w, for a stand that
 // picks its own model.
 func (a Audit) WithWriter(w verdict.Writer) roast.Provider {
-	a.Writer = w
+	a.Writer, a.Picker = w, nil
+	return a
+}
+
+// WithPicker is this audit with the outcome chosen by p and printed as written.
+func (a Audit) WithPicker(p Picker) roast.Provider {
+	a.Writer, a.Picker = nil, p
 	return a
 }
 
@@ -55,7 +77,7 @@ func (a Audit) Roast(ctx context.Context, req roast.Request, emit func(roast.Upd
 	}
 
 	emit(roast.Update{Phase: roast.PhaseVerdict, Label: "Writing your result"})
-	out := sc.Pick(req.Answers)
+	out := a.pick(ctx, sc, req.Answers)
 	page := a.write(ctx, sc, req.Answers, out)
 
 	r := roast.Roast{
@@ -69,6 +91,8 @@ func (a Audit) Roast(ctx context.Context, req roast.Request, emit func(roast.Upd
 		Actions:   page.Actions,
 		Scenario:  sc.Key,
 		Answers:   Answers(sc, req.Answers),
+		Outcome:   out.Key,
+		Comment:   out.Comment,
 	}
 	emit(roast.Update{Phase: roast.PhaseVerdict, Verdict: page.Verdict})
 	emit(roast.Update{Phase: roast.PhaseDone, Roast: &r})
@@ -87,6 +111,42 @@ func Answers(sc event.Scenario, answers []int) []roast.Finding {
 
 func stock(o event.Outcome) verdict.Page {
 	return verdict.Page{Archetype: o.Label, Verdict: o.Verdict, Strengths: o.Strengths, Actions: o.Actions}
+}
+
+// pick is the picker's choice among the answers' candidates, or the
+// scenario's own pick when there is no picker, nothing to choose between, or
+// the picker fails.
+func (a Audit) pick(ctx context.Context, sc event.Scenario, answers []int) event.Outcome {
+	if a.Picker == nil {
+		return sc.Pick(answers)
+	}
+	// With levels, the picker chooses within the level the score landed in.
+	// Without them, it chooses among every outcome.
+	if len(sc.Levels) > 0 {
+		candidates := sc.Candidates(answers)
+		if len(candidates) == 1 {
+			return candidates[0]
+		}
+		sc.Outcomes = candidates
+	}
+	timeout := a.PickTimeout
+	if timeout == 0 {
+		timeout = pickTimeout
+	}
+	ctx, cancel := context.WithTimeout(ctx, timeout)
+	defer cancel()
+
+	key, err := a.Picker.Pick(ctx, sc, answers)
+	if err == nil {
+		for _, o := range sc.Outcomes {
+			if o.Key == key {
+				return o
+			}
+		}
+		err = fmt.Errorf("picked %q, which is not an outcome", key)
+	}
+	slog.Warn("outcome fell back to the points", "pack", roast.Questions, "scenario", sc.Key, "err", err)
+	return sc.Pick(answers)
 }
 
 func (a Audit) write(ctx context.Context, sc event.Scenario, answers []int, o event.Outcome) verdict.Page {

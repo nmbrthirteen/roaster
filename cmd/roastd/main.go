@@ -27,6 +27,7 @@ import (
 
 	"github.com/upgaming/roaster/internal/audit"
 	"github.com/upgaming/roaster/internal/github"
+	"github.com/upgaming/roaster/internal/jev"
 	"github.com/upgaming/roaster/internal/linkedin"
 	"github.com/upgaming/roaster/internal/questions"
 	"github.com/upgaming/roaster/internal/roast"
@@ -52,6 +53,8 @@ type settings struct {
 	model     string // OPENAI_MODEL
 	xAI       string // XAI_API_KEY
 	grokModel string // XAI_MODEL
+	typeSafe  string // TYPESAFE_API_KEY
+	jevModel  string // JEV_MODEL
 	tokens    []string
 	optOut    map[string]bool
 	parallel  int
@@ -100,20 +103,27 @@ func main() {
 	if len(writers) == 0 {
 		slog.Warn("no model key is set; verdicts will be written from the numbers alone")
 	}
+	// Jev only picks among a questions scenario's outcomes. Other packs need
+	// writing, so a stand that chose Jev gets the default writer there.
+	pickers := map[string]questions.Picker{}
+	if cfg.typeSafe != "" {
+		pickers["jev"] = jev.Jev{Key: cfg.typeSafe, Model: cfg.jevModel}
+	}
 
-	packs := roast.Router{roast.GitHub: modelRouter{audit: provider, writers: writers, fallback: defaultModel(cfg)}}
+	packs := roast.Router{roast.GitHub: modelRouter{audit: provider, writers: writers, pickers: pickers, fallback: defaultModel(cfg)}}
 	if source := linkedInSource(cfg.linkedIn); source != nil {
 		packs[roast.LinkedIn] = modelRouter{
 			// Its own memory, so a GitHub rate limit never pauses LinkedIn.
 			audit:    linkedin.Audit{Source: source, Blocked: cfg.linkedInOptOut, Memory: audit.NewMemory(10*time.Minute, 1000)},
 			writers:  writers,
+			pickers:  pickers,
 			fallback: defaultModel(cfg),
 		}
 		slog.Info("linkedin", "source", cfg.linkedIn)
 	}
 	// The stand sends the scenario with the answers, so this needs no event
 	// files, only a model to write in the scenario's voice.
-	packs[roast.Questions] = modelRouter{audit: questions.Audit{}, writers: writers, fallback: defaultModel(cfg)}
+	packs[roast.Questions] = modelRouter{audit: questions.Audit{}, writers: writers, pickers: pickers, fallback: defaultModel(cfg)}
 	var router roast.Provider = packs
 	var printed func(string)
 	if cfg.strapiURL != "" && cfg.strapiToken != "" {
@@ -146,7 +156,7 @@ func main() {
 	defer cancel()
 
 	go func() {
-		slog.Info("listening", "addr", cfg.addr, "terminals", len(cfg.tokens), "slots", cfg.parallel, "models", len(writers))
+		slog.Info("listening", "addr", cfg.addr, "terminals", len(cfg.tokens), "slots", cfg.parallel, "models", len(writers), "pickers", len(pickers))
 		if err := srv.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
 			slog.Error("listen", "err", err)
 			os.Exit(1)
@@ -189,6 +199,8 @@ func fromEnv(env func(string) string) (settings, error) {
 		xAI:       env("XAI_API_KEY"),
 		anthropic: env("ANTHROPIC_API_KEY"),
 		grokModel: env("XAI_MODEL"),
+		typeSafe:  env("TYPESAFE_API_KEY"),
+		jevModel:  env("JEV_MODEL"),
 		optOut:    map[string]bool{},
 		parallel:  16,
 

@@ -471,7 +471,7 @@
   .ask-count { margin: 0; font-family: var(--mono); font-size: calc(24 * var(--u)); color: var(--muted); }
   .ask-progress { width: min(100%, calc(780 * var(--u))); margin: calc(14 * var(--u)) auto 0; }
   .ask-progress span { height: calc(8 * var(--u)); }
-  .ask-head { margin-top: calc(50 * var(--u)); }
+  .ask-head { margin-top: calc(36 * var(--u)); }
   .ask-q {
     margin: 0; font-family: var(--sora); font-weight: 600;
     font-size: calc(52 * var(--u)); line-height: 1.2; text-wrap: balance;
@@ -540,6 +540,20 @@
     padding: calc(10 * var(--u)) calc(22 * var(--u)); border-radius: 999px; background: var(--elevated); border: 1px solid var(--border);
     font-size: calc(20 * var(--u)); line-height: 1.3; color: var(--white); animation: fade-up .5s var(--ease) both;
   }
+  /* A scenario's formulas drift over the wait screen behind the line. */
+  .wait-formulas { position: fixed; inset: 0; z-index: -1; overflow: hidden; pointer-events: none; }
+  .wait-formulas span {
+    position: absolute; font-family: var(--mono); font-size: calc(40 * var(--u)); color: var(--primary); white-space: nowrap;
+    opacity: 0; animation: formula-drift 4.2s var(--ease) forwards;
+  }
+  @keyframes formula-drift {
+    from { opacity: 0; transform: translateY(calc(40 * var(--u))) rotate(var(--tilt)); }
+    30%, 60% { opacity: .55; }
+    to { opacity: 0; transform: translateY(calc(-80 * var(--u))) rotate(var(--tilt)); }
+  }
+  @media (prefers-reduced-motion: reduce) { .wait-formulas span { animation: none; opacity: .35; transform: rotate(var(--tilt)); } }
+  .wait-image, .result-image { display: block; margin: calc(32 * var(--u)) auto 0; max-width: min(100%, calc(560 * var(--u))); max-height: 30vh; border-radius: calc(20 * var(--u)); object-fit: contain; }
+  .wait-image[hidden], .result-image[hidden] { display: none; }
   .ask-actions { display: flex; justify-content: center; margin-top: calc(26 * var(--u)); }
   .entry-start {
     margin-top: calc(72 * var(--u)); min-height: calc(112 * var(--u));
@@ -551,7 +565,22 @@
     margin-top: calc(44 * var(--u)); font-family: var(--display); font-weight: 900;
     font-size: calc(72 * var(--u)); line-height: 1.15; color: var(--primary); text-wrap: balance;
   }
-  #result .score[hidden] ~ .verdict { margin-top: calc(32 * var(--u)); }
+  #result .score[hidden] ~ .result-body .verdict { margin-top: calc(32 * var(--u)); }
+  /* Landscape has width to spare and no height, so a result with an image
+     widens, sets the image beside the verdict and shrinks the QR. */
+  @media (orientation: landscape) {
+    #result[data-active]:has(.result-image:not([hidden])) { width: min(100%, calc(1600 * var(--u))); }
+    #result:has(.result-image:not([hidden])) .archetype { font-size: calc(64 * var(--u)); }
+    #result .result-body:has(.result-image:not([hidden])) {
+      display: flex; align-items: center; gap: calc(48 * var(--u)); margin: calc(20 * var(--u)) 0 calc(24 * var(--u)); text-align: left;
+    }
+    #result .result-body .result-image:not([hidden]) { margin: 0; flex: none; max-height: calc(280 * var(--u)); max-width: calc(480 * var(--u)); }
+    #result .result-body:has(.result-image:not([hidden])) .verdict { margin: 0; text-wrap: pretty; }
+    #result:has(.result-image:not([hidden])) .take { width: min(100%, calc(1280 * var(--u))); padding: calc(28 * var(--u)); }
+    #result:has(.result-image:not([hidden])) .qr-frame img { width: calc(240 * var(--u)); }
+    #result:has(.result-image:not([hidden])) .take-title { font-size: calc(40 * var(--u)); }
+    #result:has(.result-image:not([hidden])) .take-actions { flex-wrap: nowrap; }
+  }
   /* No score fills the screen, so the title and verdict sit in the middle of
      the space above the card rather than under the top edge. */
   #result:has(.score[hidden]) .mark-small { margin-top: auto; }
@@ -606,6 +635,14 @@
     #result:has(.score[hidden]) .take-title { font-size: calc(54 * var(--u)); }
     #result:has(.score[hidden]) .take-actions { display: grid; width: 100%; gap: calc(14 * var(--u)); }
     #result:has(.score[hidden]) .take-actions .act { min-height: calc(120 * var(--u)); font-size: calc(38 * var(--u)); }
+    /* An image takes the height the stacked card had, so the QR goes back
+       beside the buttons and the result still fits one screen. */
+    #result:has(.result-image:not([hidden])) .archetype { font-size: calc(88 * var(--u)); }
+    #result:has(.result-image:not([hidden])) .result-image { max-height: calc(400 * var(--u)); margin-top: calc(24 * var(--u)); }
+    #result:has(.result-image:not([hidden])) .verdict { font-size: calc(44 * var(--u)); }
+    #result:has(.result-image:not([hidden])) .take { grid-template-columns: auto 1fr; justify-items: stretch; text-align: left; gap: calc(32 * var(--u)); padding: calc(32 * var(--u)); }
+    #result:has(.result-image:not([hidden])) .qr-frame img { width: calc(300 * var(--u)); }
+    #result:has(.result-image:not([hidden])) .take-title { font-size: calc(40 * var(--u)); }
     #result:has(.score[hidden]) .countdown { font-size: calc(30 * var(--u)); }
   }
 
@@ -786,10 +823,12 @@
 </section>
 
 <section class="screen" id="wait">
+  <div class="wait-formulas" id="waitFormulas" aria-hidden="true"></div>
   <div class="wait-mark" aria-hidden="true">
     <svg class="wait-ring" viewBox="0 0 100 100"><circle cx="50" cy="50" r="46"/><circle class="arc" cx="50" cy="50" r="46"/></svg>
     <svg class="wait-logo"><use href="#logo"/></svg>
   </div>
+  <img class="wait-image" id="waitImage" alt="" hidden>
   <p class="wait-line" id="waitLine" role="status" aria-live="polite"></p>
   <p class="wait-label" id="waitLabel"></p>
   <ul class="wait-answers" id="waitAnswers"></ul>
@@ -820,7 +859,10 @@
     <div class="score-labels"><span>Chill</span><span>Burnt</span></div>
   </div>
   <p class="archetype" id="archetype" hidden></p>
-  <p class="verdict" id="finalVerdict"></p>
+  <div class="result-body">
+    <img class="result-image" id="resultImage" alt="" hidden>
+    <p class="verdict" id="finalVerdict"></p>
+  </div>
   <div class="take">
     <div class="qr-frame">
       <img id="shareQr" alt="QR code for your full roast" width="220" height="220">
@@ -898,7 +940,14 @@
       countdown: clock => `საწყის ეკრანზე დაბრუნება ${clock}`,
     },
   };
-  const t = words[asked && asked.lang] || words.en;
+  const t = { ...(words[asked && asked.lang] || words.en) };
+  // A scenario can say its own result-screen words.
+  if (asked && asked.result.print) t.print = asked.result.print;
+  if (asked && asked.result.scan) t.takeTitle = asked.result.scan;
+  // An image is an https URL or a file in the stand's events media folder.
+  const media = name => !name ? '' : /^https:\/\//.test(name) ? name : '/media/' + encodeURIComponent(name);
+  // An image that fails to load leaves no empty frame on the result.
+  $('resultImage').addEventListener('error', () => { $('resultImage').hidden = true; });
   $('askBack').textContent = t.back;
   document.querySelector('#result .take-title').textContent = t.takeTitle;
   // The QR speaks for itself on a questions result; one line less to read.
@@ -1698,7 +1747,7 @@
 
   function finish() {
     const url = shareBase.replace(/\/$/, '') + '/' + roast.code;
-    $('resultHandle').textContent = shown(roast.handle);
+    $('resultHandle').textContent = asked && asked.result.title ? asked.result.title : shown(roast.handle);
     // A result that is not a roast has no score to show.
     document.querySelector('#result .score').hidden = $('scoreScale').hidden = !roast.score;
     const score = Number.parseInt(String(roast.score).split('/')[0].trim(), 10) || 0;
@@ -1707,7 +1756,13 @@
     $('scoreScale').setAttribute('aria-valuenow', String(score));
     $('archetype').textContent = roast.archetype || '';
     $('archetype').hidden = !roast.archetype;
-    $('finalVerdict').textContent = '“' + roast.verdict + '”';
+    const outcome = asked && (asked.outcomes || []).find(o => o.key === roast.outcome);
+    const image = media(outcome && outcome.image);
+    $('resultImage').hidden = !image;
+    if (image) $('resultImage').src = image;
+    else $('resultImage').removeAttribute('src');
+    // A questions result is the stand speaking, not a quote.
+    $('finalVerdict').textContent = asked ? roast.verdict : '“' + roast.verdict + '”';
     $('shareQr').src = '/qr?m=8&d=' + encodeURIComponent(url + '?s=screen');
     $('print').disabled = false;
     delete $('print').dataset.state;
@@ -1724,22 +1779,39 @@
   // answers and moves on, Back takes the last answer back, and the last
   // answer sends them all. A scenario with a pool draws its questions afresh
   // on every start, so the next visitor in the queue gets other ones.
+  const shuffle = list => {
+    for (let i = list.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [list[i], list[j]] = [list[j], list[i]];
+    }
+    return list;
+  };
   const asks = asked && (asked.ask || asked.questions.length);
   const quiz = asked && {
-    at: 0, picked: [], order: [], src: null, moving: null,
+    at: 0, picked: [], order: [], shown: [], src: null, moving: null, run: 0,
 
     begin() {
       this.stop();
       this.at = 0;
       this.picked = [];
       this.order = asked.questions.map((_, i) => i);
-      if (asked.ask) {
-        for (let i = this.order.length - 1; i > 0; i--) {
-          const j = Math.floor(Math.random() * (i + 1));
-          [this.order[i], this.order[j]] = [this.order[j], this.order[i]];
-        }
+      // With categories, one question from each, in the categories' order.
+      const categories = [...new Set(asked.questions.map(q => q.category).filter(Boolean))];
+      if (asked.ask && categories.length) {
+        this.order = categories.map(c => {
+          const pool = this.order.filter(i => asked.questions[i].category === c);
+          return pool[Math.floor(Math.random() * pool.length)];
+        });
+      } else if (asked.ask) {
+        shuffle(this.order);
         this.order.length = asked.ask;
       }
+      // Each question's options in this visitor's order. Answers still go by
+      // the option's place in the file.
+      this.shown = this.order.map(i => {
+        const places = asked.questions[i].options.map((_, j) => j);
+        return asked.shuffle ? shuffle(places) : places;
+      });
       show('ask');
       this.draw('next');
     },
@@ -1755,14 +1827,15 @@
       $('askQ').textContent = q.text;
       $('askBack').disabled = false;
       $('options').innerHTML = '';
-      q.options.forEach((o, i) => {
+      this.shown[this.at].forEach((i, place) => {
+        const o = q.options[i];
         const b = document.createElement('button');
         b.type = 'button';
         b.className = 'option';
         b.dataset.snowCatch = '';
         b.setAttribute('aria-pressed', String(this.picked[this.at] === i));
-        b.innerHTML = `<span class="key" aria-hidden="true">${'ABCDEF'[i]}</span><span>${esc(o.text)}</span>`;
-        b.style.setProperty('--n', i);
+        b.innerHTML = `<span class="key" aria-hidden="true">${'ABCDEF'[place]}</span><span>${esc(o.text)}</span>`;
+        b.style.setProperty('--n', place);
         b.addEventListener('click', () => this.answer(i, b));
         $('options').append(b);
       });
@@ -1810,9 +1883,16 @@
     // result that comes back at once still lands after a beat.
     send() {
       const lines = asked.waiting && asked.waiting.length ? asked.waiting : t.waiting;
+      // Formulas, when the scenario has them, take the place of the answers.
+      const formulas = asked.formulas || [];
+      $('waitLabel').hidden = $('waitAnswers').hidden = formulas.length > 0;
       $('waitLabel').textContent = asked.result.answers;
-      $('waitAnswers').innerHTML = this.picked
+      $('waitAnswers').innerHTML = formulas.length ? '' : this.picked
         .map((a, i) => `<li style="animation-delay:${400 + i * 90}ms">${esc(this.question(i).options[a].text)}</li>`).join('');
+      this.float(formulas);
+      const doctor = media(asked.waitImage);
+      $('waitImage').hidden = !doctor;
+      if (doctor) $('waitImage').src = doctor;
       let at = 0;
       const say = () => {
         const el = $('waitLine');
@@ -1835,7 +1915,16 @@
           src.close();
           this.src = stream = null;
           roast = u.roast;
-          this.landing = setTimeout(() => { this.stop(); finish(); }, Math.max(0, 2600 - (Date.now() - started)));
+          // The result lands once the wait has run its minimum and the
+          // visitor's image is ready, so it never pops in after the text.
+          const least = (asked.minWait || 2.6) * 1000;
+          const run = this.run;
+          const waited = new Promise(r => setTimeout(r, Math.max(0, least - (Date.now() - started))));
+          Promise.all([waited, this.ready(roast.outcome)]).then(() => {
+            if (this.run !== run) return;
+            this.stop();
+            finish();
+          });
         }
         if (u.phase === 'error') this.fail(src, u.error);
         resetIdleTimer();
@@ -1843,23 +1932,67 @@
       src.onerror = () => this.fail(src, 'Could not reach the stand.');
     },
 
+    // The visitor's own image, decoded, or nothing after three seconds, so a
+    // slow image never holds the result back for long.
+    ready(key) {
+      const outcome = (asked.outcomes || []).find(o => o.key === key);
+      const src = media(outcome && outcome.image);
+      if (!src) return Promise.resolve(false);
+      const img = new Image();
+      img.src = src;
+      const loaded = img.decode().then(() => true, () => false);
+      return Promise.race([loaded, new Promise(r => setTimeout(() => r(false), 3000))]);
+    },
+
+    // One formula at a time drifts up somewhere on the screen and fades. With
+    // motion reduced they stand still, scattered once.
+    float(formulas) {
+      const layer = $('waitFormulas');
+      layer.innerHTML = '';
+      if (!formulas.length) return;
+      let at = 0;
+      const place = () => {
+        const el = document.createElement('span');
+        el.textContent = formulas[at++ % formulas.length];
+        el.style.left = (4 + Math.random() * 78) + '%';
+        // Above or below the middle band, where the ring and the line sit.
+        el.style.top = (Math.random() < .5 ? 6 + Math.random() * 26 : 68 + Math.random() * 24) + '%';
+        el.style.setProperty('--tilt', (Math.random() * 16 - 8).toFixed(1) + 'deg');
+        el.addEventListener('animationend', () => el.remove());
+        layer.append(el);
+      };
+      if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        formulas.forEach(place);
+        return;
+      }
+      place();
+      this.floating = setInterval(place, 700);
+    },
+
     fail(src, message) {
       src.close();
       clearInterval(this.cycle);
+      clearInterval(this.floating);
       $('waitLine').textContent = message + ' ' + t.failed;
       setTimeout(() => stream === src && reset(), 6000);
     },
 
     stop() {
+      this.run++;
       clearTimeout(this.moving);
-      clearTimeout(this.landing);
       clearInterval(this.cycle);
+      clearInterval(this.floating);
+      $('waitFormulas').innerHTML = '';
       this.moving = null;
       if (this.src) this.src.close();
       this.src = null;
     },
   };
   if (quiz) {
+    // Every outcome's image starts loading with the page, so whichever one a
+    // visitor lands on is already cached when the result shows.
+    quiz.images = [...(asked.outcomes || []).map(o => o.image), asked.waitImage].map(media).filter(Boolean)
+      .map(src => Object.assign(new Image(), { src }));
     for (let i = 0; i < asks; i++) $('askProgress').append(document.createElement('span'));
     $('begin').addEventListener('click', () => quiz.begin());
     $('askBack').addEventListener('click', () => quiz.back());
@@ -2221,6 +2354,7 @@
         <option value="openai-luna"${s.modelProvider === 'openai-luna' ? ' selected' : ''}>OpenAI GPT-6 Luna, cheap test</option>
         <option value="grok"${s.modelProvider === 'grok' ? ' selected' : ''}>xAI Grok 4.6, roast quality test</option>
         <option value="anthropic"${s.modelProvider === 'anthropic' ? ' selected' : ''}>Anthropic Claude Opus 5</option>
+        <option value="jev"${s.modelProvider === 'jev' ? ' selected' : ''}>TypeSafe Jev, picks a ready-made result</option>
       </select>
       <div class="acts"><button id="aCheck" class="full">Test the connection</button></div>
 

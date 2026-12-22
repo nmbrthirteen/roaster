@@ -81,4 +81,9 @@ type Roast struct {
 	// and Answers each question with the option picked.
 	Scenario string    `json:"scenario,omitempty"`
 	Answers  []Finding `json:"answers,omitempty"`
+
+	// Outcome is the key of the outcome a questions roast landed on, and
+	// Comment that outcome's comment line.
+	Outcome string `json:"outcome,omitempty"`
+	Comment string `json:"comment,omitempty"`
 }

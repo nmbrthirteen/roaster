@@ -401,6 +401,16 @@ go run ./cmd/roastd
    | `openai-mini` | `OPENAI_API_KEY` | An old saved name for `openai-luna` |
    | `grok` | `XAI_API_KEY` | `grok-4.6`, or `XAI_MODEL` |
    | `anthropic` | `ANTHROPIC_API_KEY` | Claude Opus 5 |
+   | `jev` | `TYPESAFE_API_KEY` | `jev-1.14.0`, or `JEV_MODEL` |
+
+   Jev writes no text. On a questions scenario it picks the outcome that fits
+   the answers, and the outcome prints exactly as the event file has it. On a
+   scenario with `levels`, the answers' total score sets the level and Jev
+   picks among that level's outcomes only. Each outcome's `about` tells Jev
+   who lands there; without one, Jev reads the label and verdict. A pick that
+   fails or takes over 2 seconds falls back to the level's first outcome, or
+   to the points on a scenario without levels. On GitHub and LinkedIn, a
+   stand set to `jev` gets the default writer.
 
    A stand that has chosen nothing gets the first key found, in the order
    OpenAI, xAI, Anthropic. A stand that names a writer whose key is not set is

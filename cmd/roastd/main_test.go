@@ -5,7 +5,10 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/upgaming/roaster/internal/jev"
+	"github.com/upgaming/roaster/internal/questions"
 	"github.com/upgaming/roaster/internal/roast"
+	"github.com/upgaming/roaster/internal/verdict"
 )
 
 func env(vars map[string]string) func(string) string {
@@ -108,5 +111,75 @@ func TestModelRouterRejectsAnUnconfiguredModel(t *testing.T) {
 	_, err := r.Roast(context.Background(), roast.Request{ModelProvider: "grok"}, func(roast.Update) {})
 	if err == nil || !strings.Contains(err.Error(), "not configured") {
 		t.Fatalf("got %v", err)
+	}
+}
+
+type fakeAudit struct {
+	writer verdict.Writer
+	picker questions.Picker
+}
+
+func (f fakeAudit) Roast(ctx context.Context, req roast.Request, emit func(roast.Update)) (roast.Roast, error) {
+	return roast.Roast{}, nil
+}
+
+func (f fakeAudit) WithWriter(w verdict.Writer) roast.Provider {
+	f.writer = w
+	return recorded{f}
+}
+
+type pickableAudit struct{ fakeAudit }
+
+func (p pickableAudit) WithPicker(pk questions.Picker) roast.Provider {
+	p.picker = pk
+	return recorded{p.fakeAudit}
+}
+
+// recorded hands back which model the router chose, through the roast.
+type recorded struct{ f fakeAudit }
+
+func (r recorded) Roast(ctx context.Context, req roast.Request, emit func(roast.Update)) (roast.Roast, error) {
+	switch {
+	case r.f.picker != nil:
+		return roast.Roast{Archetype: "picker"}, nil
+	case r.f.writer != nil:
+		return roast.Roast{Archetype: "writer"}, nil
+	}
+	return roast.Roast{Archetype: "none"}, nil
+}
+
+type namedWriter struct{}
+
+func (namedWriter) Write(ctx context.Context, p verdict.Prompt) (verdict.Page, error) {
+	return verdict.Page{}, nil
+}
+
+func TestJevPicksForQuestionsAndTheDefaultWritesElsewhere(t *testing.T) {
+	writers := map[string]verdict.Writer{"grok": namedWriter{}}
+	pickers := map[string]questions.Picker{"jev": jev.Jev{Key: "k"}}
+	req := roast.Request{ModelProvider: "jev"}
+
+	got, err := modelRouter{audit: pickableAudit{}, writers: writers, pickers: pickers, fallback: "grok"}.Roast(context.Background(), req, func(roast.Update) {})
+	if err != nil || got.Archetype != "picker" {
+		t.Errorf("questions with jev: got %q, %v", got.Archetype, err)
+	}
+	got, err = modelRouter{audit: fakeAudit{}, writers: writers, pickers: pickers, fallback: "grok"}.Roast(context.Background(), req, func(roast.Update) {})
+	if err != nil || got.Archetype != "writer" {
+		t.Errorf("github with jev: got %q, %v", got.Archetype, err)
+	}
+}
+
+func TestTypeSafeKeyIsRead(t *testing.T) {
+	cfg, err := fromEnv(env(map[string]string{
+		"GITHUB_TOKEN":     "x",
+		"TERMINAL_TOKENS":  "a-terminal-token-long-enough-1",
+		"TYPESAFE_API_KEY": "ts-key",
+		"JEV_MODEL":        "jev-1.16.0",
+	}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.typeSafe != "ts-key" || cfg.jevModel != "jev-1.16.0" {
+		t.Errorf("got key %q and model %q", cfg.typeSafe, cfg.jevModel)
 	}
 }

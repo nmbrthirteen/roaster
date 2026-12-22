@@ -5,6 +5,7 @@ import (
 	"errors"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/upgaming/roaster/internal/event"
 	"github.com/upgaming/roaster/internal/roast"
@@ -125,5 +126,80 @@ func TestBadRequestsAreRefused(t *testing.T) {
 	broken.Outcomes = nil
 	if _, err := a.Roast(context.Background(), roast.Request{Scenario: broken, Answers: []int{0}}, emit); err == nil {
 		t.Errorf("a scenario that fails Check should be refused")
+	}
+}
+
+type picker struct {
+	key   string
+	err   error
+	delay time.Duration
+}
+
+func (p picker) Pick(ctx context.Context, sc event.Scenario, answers []int) (string, error) {
+	select {
+	case <-time.After(p.delay):
+	case <-ctx.Done():
+		return "", ctx.Err()
+	}
+	return p.key, p.err
+}
+
+func TestAPickerChoosesTheOutcomeAndItPrintsAsWritten(t *testing.T) {
+	// The answer earns frontend its point; the picker overrules it.
+	a := Audit{Writer: &writer{page: verdict.Page{Verdict: "Rewritten."}}}
+	r, _ := run(t, a.WithPicker(picker{key: "backend"}).(Audit), scenario(), 1)
+	if r.Archetype != "Backend" || r.Verdict != "You like what runs behind the screen." {
+		t.Errorf("got %+v", r)
+	}
+}
+
+func TestAFailingPickerFallsBackToThePoints(t *testing.T) {
+	cases := map[string]picker{
+		"error":   {err: errors.New("down")},
+		"unknown": {key: "elsewhere"},
+		"slow":    {key: "backend", delay: time.Second},
+	}
+	for name, p := range cases {
+		t.Run(name, func(t *testing.T) {
+			a := Audit{Picker: p, PickTimeout: 50 * time.Millisecond}
+			started := time.Now()
+			r, _ := run(t, a, scenario(), 1)
+			if r.Archetype != "Frontend" {
+				t.Errorf("got %q, want the points' Frontend", r.Archetype)
+			}
+			if time.Since(started) > 500*time.Millisecond {
+				t.Errorf("a slow picker held the visitor for %s", time.Since(started))
+			}
+		})
+	}
+}
+
+type seen struct{ keys []string }
+
+func (s *seen) Pick(ctx context.Context, sc event.Scenario, answers []int) (string, error) {
+	for _, o := range sc.Outcomes {
+		s.keys = append(s.keys, o.Key)
+	}
+	return sc.Outcomes[len(sc.Outcomes)-1].Key, nil
+}
+
+func TestWithLevelsThePickerChoosesOnlyWithinTheLevel(t *testing.T) {
+	sc := scenario()
+	sc.Questions[0].Options[1].Score = 1
+	sc.Outcomes = append(sc.Outcomes, event.Outcome{Key: "data", Label: "Data", Verdict: "Numbers.", Comment: "„Told you.“"})
+	sc.Levels = []event.Level{{Max: 0, Outcomes: []string{"backend"}}, {Max: 1, Outcomes: []string{"frontend", "data"}}}
+
+	p := &seen{}
+	r, _ := run(t, Audit{Picker: p}, sc, 1)
+	if strings.Join(p.keys, ",") != "frontend,data" {
+		t.Errorf("the picker should see only the level's outcomes, saw %v", p.keys)
+	}
+	if r.Archetype != "Data" || r.Outcome != "data" || r.Comment != "„Told you.“" {
+		t.Errorf("got %+v", r)
+	}
+
+	p = &seen{}
+	if r, _ := run(t, Audit{Picker: p}, sc, 0); r.Archetype != "Backend" || len(p.keys) != 0 {
+		t.Errorf("a level with one outcome needs no picker: got %q, picker saw %v", r.Archetype, p.keys)
 	}
 }
