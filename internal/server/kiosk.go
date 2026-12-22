@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"log"
 	"net/http"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"time"
@@ -40,10 +41,23 @@ func (s *Server) stand(mux *http.ServeMux) {
 	mux.HandleFunc("/receipt/printed", s.receiptPrinted)
 	mux.HandleFunc("/receipt/failed", s.receiptFailed)
 	mux.HandleFunc("/health", s.health)
+	mux.HandleFunc("GET /media/{name}", s.media)
 
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, "/kiosk", http.StatusFound)
 	})
+}
+
+// media serves a scenario's images from the events folder's media folder.
+// Only a plain file name an event may name gets through, so a request can
+// never reach outside that folder.
+func (s *Server) media(w http.ResponseWriter, r *http.Request) {
+	name := r.PathValue("name")
+	if name == "" || !event.MediaOK(name) || strings.HasPrefix(name, "https://") {
+		http.NotFound(w, r)
+		return
+	}
+	http.ServeFile(w, r, filepath.Join(s.st.config().EventsDir, "media", name))
 }
 
 type kioskPage struct {

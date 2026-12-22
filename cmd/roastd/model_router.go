@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 
+	"github.com/upgaming/roaster/internal/questions"
 	"github.com/upgaming/roaster/internal/roast"
 	"github.com/upgaming/roaster/internal/verdict"
 )
@@ -14,17 +15,31 @@ type writable interface {
 	WithWriter(verdict.Writer) roast.Provider
 }
 
+// pickable is a pack's audit that a picker model can choose the result for.
+type pickable interface {
+	WithPicker(questions.Picker) roast.Provider
+}
+
 // modelRouter selects an allowlisted writer after terminal authentication.
 // Model keys remain on the service, and a stand can only select known models.
 type modelRouter struct {
 	audit    writable
 	writers  map[string]verdict.Writer
+	pickers  map[string]questions.Picker
 	fallback string
 }
 
 func (r modelRouter) Roast(ctx context.Context, req roast.Request, emit func(roast.Update)) (roast.Roast, error) {
 	name := req.ModelProvider
 	if name == "" {
+		name = r.fallback
+	}
+	if p, ok := r.pickers[name]; ok {
+		if a, ok := r.audit.(pickable); ok {
+			return a.WithPicker(p).Roast(ctx, req, emit)
+		}
+		// A picker writes nothing, so a pack that needs writing gets the
+		// service's default writer.
 		name = r.fallback
 	}
 	writer, ok := r.writers[name]

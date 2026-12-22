@@ -54,6 +54,8 @@ type entry struct {
 	// A questions roast: the scenario asked and each question with its answer.
 	Scenario string          `json:"scenario,omitempty"`
 	Answers  []roast.Finding `json:"answers,omitempty"`
+	Outcome  string          `json:"outcome,omitempty"`
+	Comment  string          `json:"comment,omitempty"`
 }
 
 func (a archive) Roast(ctx context.Context, req roast.Request, emit func(roast.Update)) (roast.Roast, error) {
@@ -72,6 +74,7 @@ func (a archive) Roast(ctx context.Context, req roast.Request, emit func(roast.U
 		Score: r.Score, ScoreTag: r.ScoreTag, Archetype: r.Archetype, Verdict: r.Verdict, Metrics: r.Metrics,
 		Actions: r.Actions, Strengths: r.Strengths, Findings: r.Findings, Habits: r.Habits, Story: r.Story,
 		Exhibit: r.Exhibit, Heat: r.Heat, Feed: feed, Scenario: r.Scenario, Answers: r.Answers,
+		Outcome: r.Outcome, Comment: r.Comment,
 	}
 	a.bg.run(func() { a.save(e) })
 	if req.Event != "" {
@@ -129,6 +132,12 @@ func dropNewer(e *entry, reply string) string {
 	case e.Answers != nil && strings.Contains(reply, "answers"):
 		e.Answers = nil
 		return "answers"
+	case e.Outcome != "" && strings.Contains(reply, "outcome"):
+		e.Outcome = ""
+		return "outcome"
+	case e.Comment != "" && strings.Contains(reply, "comment"):
+		e.Comment = ""
+		return "comment"
 	}
 	return ""
 }

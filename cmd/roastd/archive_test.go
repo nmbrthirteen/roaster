@@ -230,3 +230,26 @@ func TestAStrapiWithoutAnswersStillGetsTheRoast(t *testing.T) {
 		t.Errorf("want the entry saved once both new fields are dropped, got %+v", sent)
 	}
 }
+
+func TestAStrapiWithoutOutcomeOrCommentStillGetsTheRoast(t *testing.T) {
+	var sent []entry
+	strapi := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var body map[string]entry
+		json.NewDecoder(r.Body).Decode(&body)
+		sent = append(sent, body["data"])
+		switch e := body["data"]; {
+		case e.Outcome != "":
+			http.Error(w, `{"error":{"status":400,"name":"ValidationError","message":"Invalid key outcome"}}`, http.StatusBadRequest)
+		case e.Comment != "":
+			http.Error(w, `{"error":{"status":400,"name":"ValidationError","message":"Invalid key comment"}}`, http.StatusBadRequest)
+		default:
+			w.WriteHeader(http.StatusCreated)
+		}
+	}))
+	defer strapi.Close()
+
+	archive{url: strapi.URL, token: "t"}.save(entry{Code: "abcde", Handle: "role", Outcome: "official", Comment: "„ხომ გითხარი?“"})
+	if len(sent) != 3 || sent[2].Outcome != "" || sent[2].Comment != "" || sent[2].Code != "abcde" {
+		t.Errorf("want the entry saved once both new fields are dropped, got %+v", sent)
+	}
+}

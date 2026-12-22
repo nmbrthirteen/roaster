@@ -26,6 +26,10 @@ type Receipt struct {
 	Stub      string `json:"stub"`      // headline on the tear-off recruiting stub
 	Hiring    string `json:"hiring"`    // line under it, replaced by a live count later
 	ShareBase string `json:"shareBase"` // share code is appended to this
+
+	// QR is where the short questions receipt's QR code points. Empty is the
+	// share page, whose link prints under it either way.
+	QR string `json:"qr,omitempty"`
 }
 
 // Kiosk carries the screen-side branding.

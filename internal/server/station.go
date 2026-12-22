@@ -201,7 +201,7 @@ func (s *station) setProvider(v string) error {
 }
 
 func (s *station) setModelProvider(v string) error {
-	if v != "openai-terra" && v != "openai-luna" && v != "openai-mini" && v != "grok" && v != "anthropic" {
+	if v != "openai-terra" && v != "openai-luna" && v != "openai-mini" && v != "grok" && v != "anthropic" && v != "jev" {
 		return fmt.Errorf("unknown roast model %q", v)
 	}
 	s.mu.Lock()

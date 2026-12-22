@@ -5,14 +5,15 @@
     "github"
   ],
   "receipt": {
-    "title": "თეთრი ბარათი",
+    "title": "თეთრი ბილეთი",
     "logo": "logo",
     "rule": "-",
     "heavy": "=",
-    "cta": "Scan for your digital receipt",
-    "stub": "Hiring now at Upgaming",
+    "cta": "შენი ციფრული ბილეთი",
+    "stub": "ვეძებთ შერეკილებს",
     "shareBase": "https://lifeat.upgaming.com/k",
-    "hiring": "Open roles at lifeat.upgaming.com"
+    "hiring": "lifeat.upgaming.com",
+    "qr": "https://lifeat.upgaming.com"
   },
   "kiosk": {
     "headline": "Roast your GitHub",
@@ -26,512 +27,468 @@
       "name": "შერეკილობის ცნობა",
       "lang": "ka",
       "headline": "რამდენად შერეკილი ხარ?",
-      "lede": "ხუთი კითხვა. სწორი პასუხი არ არსებობს.",
+      "lede": "უპასუხე ხუთ კითხვას. დანარჩენს ექიმი გეტყვის.",
       "start": "დაწყება",
       "ask": 5,
-      "intent": "How 'unreasonable' the visitor is about ideas and work: whether they back off, argue, or build the impossible anyway. Spotlight is an event for people who start things.",
+      "shuffle": true,
+      "minWait": 7.2,
+      "intent": "How 'unreasonable' the visitor is about ideas and work. Each question has a safe answer, a medium answer and a crazy answer. Spotlight is an event for people who start things.",
       "waiting": [
-        "ვამოწმებთ შენს პასუხებს",
-        "ვუკავშირდებით სპეციალისტს",
-        "ვზომავთ შერეკილობის ინდექსს",
-        "ვბეჭდავთ ცნობას"
+        "ვითვლით წინსწრაფვას...",
+        "დგინდება შინაგანი სიმხურვალე...",
+        "ვადგენთ დიაგნოზს..."
+      ],
+      "formulas": [
+        "MC² + 1",
+        "F + 1",
+        "C + 01"
       ],
       "result": {
-        "writer": "model",
-        "voice": "An official certificate of craziness from a deadpan clinic. Dry, bureaucratic, medical wording, playful underneath. The diagnosis is secretly a compliment: being unreasonable is how new things get built. Never mock mental illness; the joke is about ambition, never about health.",
+        "writer": "outcomes",
         "receipt": "short",
-        "title": "თეთრი ბარათი",
+        "title": "თეთრი ბილეთი",
         "verdict": "დიაგნოზი",
-        "strengths": "განსაკუთრებული უნარი",
-        "actions": "რეკომენდაცია",
-        "answers": "შენი პასუხები"
+        "strengths": "რეკომენდაცია",
+        "actions": "დანიშნულება",
+        "comment": "ექიმის კომენტარი",
+        "answers": "შენი პასუხები",
+        "print": "ამობეჭდე თეთრი ბილეთი",
+        "scan": "დაასკანერე და მიიღე ციფრული ბილეთი."
       },
       "questions": [
         {
-          "text": "ყველა გეუბნება, რომ შენი იდეა შეუძლებელია. რას აკეთებ?",
+          "text": "ღამის სამ საათზე გენიალური იდეა მოგივიდა. რას აკეთებ?",
+          "category": "ideas",
           "options": [
             {
-              "text": "ვიწყებ სხვა იდეაზე ფიქრს.",
-              "points": {
-                "sane": 2
-              }
+              "text": "ვინიშნავ. დილით ვნახავ, რამდენად გენიალურია."
             },
             {
-              "text": "ვცდილობ, დავუმტკიცო საპირისპირო.",
-              "points": {
-                "crazy": 2
-              }
+              "text": "ვიწყებ მუშაობას, სანამ მახსოვს.",
+              "score": 1
+            },
+            {
+              "text": "ვურეკავ ყველას, ვისაც ამ იდეასთან რამე კავშირი ექნება.",
+              "score": 2
+            }
+          ]
+        },
+        {
+          "text": "იდეა შეგიყვარდა… ნამეტნავად. ახლა რა ხდება?",
+          "category": "ideas",
+          "options": [
+            {
+              "text": "ველოდები, როდის გამივლის პირველი აღფრთოვანება."
+            },
+            {
+              "text": "ვცდილობ გავარკვიო, რამდენად რეალურია.",
+              "score": 1
+            },
+            {
+              "text": "უკვე სახელიც დავარქვი და LinkedIn-ზე Founder მიწერია.",
+              "score": 2
+            }
+          ]
+        },
+        {
+          "text": "ერთდროულად ხუთი კარგი იდეა მოგივიდა. რომელს ირჩევ?",
+          "category": "ideas",
+          "options": [
+            {
+              "text": "რომლის განხორციელებაც ყველაზე მარტივია."
+            },
+            {
+              "text": "რომლის განხორციელებაც ყველაზე მეტად მაინტერესებს.",
+              "score": 1
+            },
+            {
+              "text": "მგონი, მეექვსე მომივიდა.",
+              "score": 2
+            }
+          ]
+        },
+        {
+          "text": "მეგობარი გეუბნება, ცათმფრენს ვაშენებ და შენი დახმარება მჭირდებაო. რას პასუხობ?",
+          "category": "courage",
+          "options": [
+            {
+              "text": "რა უნდა ადამიანს ცაში?"
+            },
+            {
+              "text": "ჯერ ნახაზები მაჩვენე.",
+              "score": 1
+            },
+            {
+              "text": "დოლის გარეშე, ტიკის გარეშე ვინ გაფრენილა?",
+              "score": 2
+            }
+          ]
+        },
+        {
+          "text": "ხვალ შენი იდეა ასობით ადამიანს უნდა წარუდგინო. რამდენად მზად ხარ?",
+          "category": "courage",
+          "options": [
+            {
+              "text": "შესაძლო კითხვებზე პასუხებიც მომზადებული მაქვს."
+            },
+            {
+              "text": "მთავარი სათქმელი ვიცი, დანარჩენს იქ მოვიფიქრებ.",
+              "score": 1
+            },
+            {
+              "text": "ადგილზე უკეთესად ვფიქრობ.",
+              "score": 2
+            }
+          ]
+        },
+        {
+          "text": "გთავაზობენ საქმეს, რომელიც ცხოვრებაში არასდროს გაგიკეთებია. რას პასუხობ?",
+          "category": "courage",
+          "options": [
+            {
+              "text": "ვინმე გამოცდილს გირჩევთ."
+            },
+            {
+              "text": "ცოტა დრო მომეცით და გავერკვევი.",
+              "score": 1
+            },
+            {
+              "text": "თუ კარგ საქმეზე მიდიხართ, მეც წამიყვანეთ.",
+              "score": 2
+            }
+          ]
+        },
+        {
+          "text": "შენს იდეას ვერავინ იგებს. როგორ ცდილობ მის ახსნას?",
+          "category": "thinking",
+          "options": [
+            {
+              "text": "უფრო მარტივი სიტყვებით ვხსნი."
+            },
+            {
+              "text": "ვხატავ, რომ უკეთ წარმოიდგინონ.",
+              "score": 1
+            },
+            {
+              "text": "ვუხსნი, რომ იდეა ვერტიკალურია და თანაც ბრუნვადი.",
+              "score": 2
+            }
+          ]
+        },
+        {
+          "text": "იდეის განსახორციელებლად ბიუჯეტი გაგინახევრეს. რას ცვლი?",
+          "category": "thinking",
+          "options": [
+            {
+              "text": "დაველოდები, სანამ დანარჩენსაც მოვაგროვებ."
+            },
+            {
+              "text": "ვიწყებ იმით, რისი საშუალებაც მაქვს.",
+              "score": 1
+            },
+            {
+              "text": "იდეას მოვიფიქრებ, როგორ ვიშოვო ფული პირველი იდეისთვის.",
+              "score": 2
+            }
+          ]
+        },
+        {
+          "text": "შენი იდეის წარდგენა სიტყვების გარეშე მოგიწევს. როგორ მოიქცევი?",
+          "category": "thinking",
+          "options": [
+            {
+              "text": "დავხატავ."
+            },
+            {
+              "text": "პანტომიმით ავხსნი.",
+              "score": 1
+            },
+            {
+              "text": "დიმპიტაური-ტაური-ტაური…",
+              "score": 2
+            }
+          ]
+        },
+        {
+          "text": "შენმა იდეამ სამი დღე იცოცხლა და გევიდა გაღმა მარილზე. რას აკეთებ?",
+          "category": "failure",
+          "options": [
+            {
+              "text": "ღირსეულად ვემშვიდობები."
+            },
+            {
+              "text": "ვარკვევ, რამ იმსხვერპლა.",
+              "score": 1
+            },
+            {
+              "text": "ვინაა მკვდარი, ცოცხალია!",
+              "score": 2
+            }
+          ]
+        },
+        {
+          "text": "შენი გამოგონება საერთოდ არ აკეთებს იმას, რისთვისაც შექმენი. სამაგიეროდ, უცნაურ ხმებს გამოსცემს.",
+          "category": "failure",
+          "options": [
+            {
+              "text": "ვცდილობ, როგორმე შევაკეთო."
+            },
+            {
+              "text": "ვამოწმებ, კიდევ რისი გაკეთება შეუძლია.",
+              "score": 1
+            },
+            {
+              "text": "მუსიკალურ ინსტრუმენტად ვაპატენტებ.",
+              "score": 2
+            }
+          ]
+        },
+        {
+          "text": "უკვე მეხუთე მცდელობაა და ისევ არაფერი გამოდის. რაზე ფიქრობ?",
+          "category": "failure",
+          "options": [
+            {
+              "text": "მგონი, დროა შევეშვა."
+            },
+            {
+              "text": "მეექვსედ სხვანაირად უნდა ვცადო.",
+              "score": 1
+            },
+            {
+              "text": "მომავალში ამ ხუთ მცდელობაზე კარგ ამბავს მოვყვები.",
+              "score": 2
+            }
+          ]
+        },
+        {
+          "text": "ყველა გეუბნება, რომ შენი იდეის განხორციელება შეუძლებელია. რას აკეთებ?",
+          "category": "belief",
+          "options": [
+            {
+              "text": "თავიდან ვაფასებ იდეას."
+            },
+            {
+              "text": "ვცდილობ, საპირისპირო დავუმტკიცო.",
+              "score": 1
             },
             {
               "text": "ვიწყებ განხორციელებას, სანამ გადამაფიქრებინებენ.",
-              "points": {
-                "official": 2,
-                "crazy": 1
-              }
-            },
-            {
-              "text": "ესე იგი, სწორ გზაზე ვარ.",
-              "points": {
-                "official": 3
-              }
+              "score": 2
             }
           ]
         },
         {
-          "text": "ღამის სამ საათზე გენიალური იდეა მოგივიდა. რას აკეთებ?",
+          "text": "„თქვენ ხომ გჯერათ, რომ მე გავფრინდები?“ - გეკითხება ადამიანი, რომელსაც ფრთებიც კი არ აქვს.",
+          "category": "belief",
           "options": [
             {
-              "text": "ვიძინებ. დილით გავიხსენებ.",
-              "points": {
-                "sane": 2
-              }
+              "text": "უზრდელობაში ნუ ჩამომართმევთ, მაგრამ მაგაზე არ მიფიქრია."
             },
             {
-              "text": "ტელეფონში ვინიშნავ.",
-              "points": {
-                "sane": 1,
-                "crazy": 1
-              }
+              "text": "მართლა რო გაფრინდეს?",
+              "score": 1
             },
             {
-              "text": "ვდგები და პროტოტიპს ვაწყობ.",
-              "points": {
-                "crazy": 2,
-                "official": 1
-              }
-            },
-            {
-              "text": "ვურეკავ ყველას, ვინც ჯერ არ სძინავს.",
-              "points": {
-                "official": 2
-              }
+              "text": "აპა რა! ჩემთვისაც არის ადგილი?",
+              "score": 2
             }
           ]
         },
         {
-          "text": "გუნდი გეკითხება, როდის იქნება მზად. შენი პასუხი:",
+          "text": "შეხვედრაზე შენს იდეას ყველა დასცინის. პირველი რეაქცია?",
+          "category": "belief",
           "options": [
             {
-              "text": "როცა გეგმის მიხედვით დავასრულებ.",
-              "points": {
-                "sane": 2
-              }
+              "text": "ალბათ, ცუდად ავხსენი."
             },
             {
-              "text": "ხვალ. ალბათ.",
-              "points": {
-                "crazy": 2
-              }
+              "text": "ვიცინი და ახსნას თავიდან ვიწყებ.",
+              "score": 1
             },
             {
-              "text": "უკვე მზადაა, უბრალოდ ჯერ არ არსებობს.",
-              "points": {
-                "official": 3
-              }
-            },
-            {
-              "text": "რა უნდა იყოს მზად?",
-              "points": {
-                "crazy": 1,
-                "official": 1
-              }
+              "text": "მშვენიერია, ყურადღება უკვე მივიქციე.",
+              "score": 2
             }
+          ]
+        }
+      ],
+      "levels": [
+        {
+          "max": 3,
+          "outcomes": [
+            "suspiciously-normal",
+            "last-hope-of-sense"
           ]
         },
         {
-          "text": "შენი სამუშაო მაგიდა ახლა ასე გამოიყურება:",
-          "options": [
-            {
-              "text": "სუფთა და დალაგებული.",
-              "points": {
-                "sane": 2
-              }
-            },
-            {
-              "text": "კრეატიული ქაოსი.",
-              "points": {
-                "crazy": 2
-              }
-            },
-            {
-              "text": "სამი მონიტორი, ოთხი იდეა და ერთი ცივი ყავა.",
-              "points": {
-                "official": 2,
-                "crazy": 1
-              }
-            },
-            {
-              "text": "მაგიდა? ფეხზე ვმუშაობ.",
-              "points": {
-                "official": 2
-              }
-            }
+          "max": 4,
+          "outcomes": [
+            "secretly-crazy",
+            "careful-dreamer"
           ]
         },
         {
-          "text": "ბოლო პროექტი, რომელიც დაიწყე:",
-          "options": [
-            {
-              "text": "დავასრულე, როგორც დავგეგმე.",
-              "points": {
-                "sane": 2
-              }
-            },
-            {
-              "text": "დავასრულე, ოღონდ სულ სხვა რამ გამოვიდა.",
-              "points": {
-                "crazy": 2
-              }
-            },
-            {
-              "text": "ჯერ კიდევ მიმდინარეობს. სამი წელია.",
-              "points": {
-                "official": 2
-              }
-            },
-            {
-              "text": "დავიწყე კიდევ ხუთი.",
-              "points": {
-                "official": 3
-              }
-            }
+          "max": 5,
+          "outcomes": [
+            "selectively-crazy",
+            "graduate-inventor"
           ]
         },
         {
-          "text": "მეგობარი გეუბნება: „ეს უკვე არსებობს.“ შენ:",
-          "options": [
-            {
-              "text": "ვეძებ სხვა იდეას.",
-              "points": {
-                "sane": 2
-              }
-            },
-            {
-              "text": "ვეუბნები, რომ ჩემი უკეთესი იქნება.",
-              "points": {
-                "crazy": 2
-              }
-            },
-            {
-              "text": "ესე იგი, ბაზარი არსებობს. ვიწყებ.",
-              "points": {
-                "official": 3
-              }
-            },
-            {
-              "text": "ვყიდულობ, ვშლი და თავიდან ვაწყობ.",
-              "points": {
-                "crazy": 1,
-                "official": 1
-              }
-            }
+          "max": 6,
+          "outcomes": [
+            "obsessed-with-ideas",
+            "one-foot-in-the-sky"
           ]
         },
         {
-          "text": "შვებულებაში ხარ. ლეპტოპი:",
-          "options": [
-            {
-              "text": "სახლში დავტოვე.",
-              "points": {
-                "sane": 2
-              }
-            },
-            {
-              "text": "ჩანთაშია, ყოველი შემთხვევისთვის.",
-              "points": {
-                "crazy": 2
-              }
-            },
-            {
-              "text": "პლაჟზე ვზივარ და კოდს ვწერ.",
-              "points": {
-                "official": 2,
-                "crazy": 1
-              }
-            },
-            {
-              "text": "რა შვებულება?",
-              "points": {
-                "official": 2
-              }
-            }
-          ]
-        },
-        {
-          "text": "ყველაზე გიჟური იდეა, რაც ოდესმე გქონია:",
-          "options": [
-            {
-              "text": "ჯერ არ მქონია.",
-              "points": {
-                "sane": 2
-              }
-            },
-            {
-              "text": "ზოგიერთს ვერ გეტყვი.",
-              "points": {
-                "crazy": 2
-              }
-            },
-            {
-              "text": "ახლა ვაკეთებ.",
-              "points": {
-                "official": 3
-              }
-            },
-            {
-              "text": "ხვალ მომივა.",
-              "points": {
-                "crazy": 1,
-                "official": 1
-              }
-            }
-          ]
-        },
-        {
-          "text": "ხვალ დედლაინია, დღეს კი ახალი იდეა მოგივიდა. რას აკეთებ?",
-          "options": [
-            {
-              "text": "ვიწერ და ჯერ დედლაინს ვხურავ.",
-              "points": {
-                "sane": 2
-              }
-            },
-            {
-              "text": "ორივეზე პარალელურად ვმუშაობ.",
-              "points": {
-                "crazy": 2
-              }
-            },
-            {
-              "text": "დედლაინი მოიცდის. იდეა არ მოიცდის.",
-              "points": {
-                "official": 2
-              }
-            },
-            {
-              "text": "ძილი დროის კარგვაა.",
-              "points": {
-                "crazy": 1,
-                "official": 1
-              }
-            }
-          ]
-        },
-        {
-          "text": "ახალ ტექნოლოგიას როგორ სწავლობ?",
-          "options": [
-            {
-              "text": "დოკუმენტაციას თავიდან ბოლომდე ვკითხულობ.",
-              "points": {
-                "sane": 2
-              }
-            },
-            {
-              "text": "ტუტორიალს ორმაგ სიჩქარეზე ვუყურებ.",
-              "points": {
-                "sane": 1,
-                "crazy": 1
-              }
-            },
-            {
-              "text": "პირდაპირ პროდაქშენში ვცდი.",
-              "points": {
-                "crazy": 2,
-                "official": 1
-              }
-            },
-            {
-              "text": "საკუთარს ვწერ, რადგან არსებული არ მომწონს.",
-              "points": {
-                "official": 3
-              }
-            }
-          ]
-        },
-        {
-          "text": "შეხვედრაზე ზიხარ, რომელიც შეიძლებოდა მეილი ყოფილიყო. რას აკეთებ?",
-          "options": [
-            {
-              "text": "ვუსმენ და ვინიშნავ.",
-              "points": {
-                "sane": 2
-              }
-            },
-            {
-              "text": "ჩუმად სხვა პროექტზე ვმუშაობ.",
-              "points": {
-                "crazy": 2
-              }
-            },
-            {
-              "text": "შეხვედრას ჩემი იდეის პრეზენტაციად ვაქცევ.",
-              "points": {
-                "official": 3
-              }
-            },
-            {
-              "text": "ვთავაზობ, რომ შემდეგი მეილი იყოს.",
-              "points": {
-                "sane": 1,
-                "crazy": 1
-              }
-            }
-          ]
-        },
-        {
-          "text": "რამდენი ჩანართი გაქვს ახლა ბრაუზერში გახსნილი?",
-          "options": [
-            {
-              "text": "ხუთამდე.",
-              "points": {
-                "sane": 2
-              }
-            },
-            {
-              "text": "ათიდან ოცამდე.",
-              "points": {
-                "sane": 1,
-                "crazy": 1
-              }
-            },
-            {
-              "text": "ოცდაათზე მეტი.",
-              "points": {
-                "crazy": 2
-              }
-            },
-            {
-              "text": "სამი ფანჯარა, თითოში ასი.",
-              "points": {
-                "official": 3
-              }
-            }
-          ]
-        },
-        {
-          "text": "ვიღაც გეკითხება: „რატომ?“ შენი პასუხი:",
-          "options": [
-            {
-              "text": "ლოგიკურად ვუხსნი.",
-              "points": {
-                "sane": 2
-              }
-            },
-            {
-              "text": "რატომაც არა?",
-              "points": {
-                "crazy": 2
-              }
-            },
-            {
-              "text": "იმიტომ, რომ ჯერ არავის გაუკეთებია.",
-              "points": {
-                "official": 3
-              }
-            },
-            {
-              "text": "ჯერ ავაწყობ, მერე აგიხსნი.",
-              "points": {
-                "crazy": 1,
-                "official": 1
-              }
-            }
-          ]
-        },
-        {
-          "text": "შაბათ-კვირას რას აკეთებ?",
-          "options": [
-            {
-              "text": "ვისვენებ. ამისთვისაა.",
-              "points": {
-                "sane": 2
-              }
-            },
-            {
-              "text": "ვისვენებ, ოღონდ იდეებზე ვფიქრობ.",
-              "points": {
-                "sane": 1,
-                "crazy": 1
-              }
-            },
-            {
-              "text": "ჩემს პროექტზე ვმუშაობ.",
-              "points": {
-                "crazy": 2
-              }
-            },
-            {
-              "text": "ორი დღე შეხვედრების გარეშე. იდეალურია.",
-              "points": {
-                "official": 3
-              }
-            }
-          ]
-        },
-        {
-          "text": "შენი იდეა ჩავარდა. შემდეგი ნაბიჯი:",
-          "options": [
-            {
-              "text": "ვაანალიზებ, რა მოხდა.",
-              "points": {
-                "sane": 2
-              }
-            },
-            {
-              "text": "იმავეს ვცდი, ოღონდ უფრო ხმამაღლა.",
-              "points": {
-                "crazy": 2
-              }
-            },
-            {
-              "text": "ვიწყებ უფრო დიდს.",
-              "points": {
-                "official": 3
-              }
-            },
-            {
-              "text": "ვამბობ, რომ ეს ექსპერიმენტი იყო.",
-              "points": {
-                "sane": 1,
-                "crazy": 1
-              }
-            }
+          "max": 10,
+          "outcomes": [
+            "source-of-inner-fire",
+            "officially-crazy"
           ]
         }
       ],
       "outcomes": [
         {
-          "key": "official",
-          "label": "ოფიციალურად შერეკილი",
-          "verdict": "ქრონიკული იდეების გენერირება. შერეკილობის ინდექსი: 97%.",
-          "strengths": [
-            "პრობლემების აღმოჩენა იქ, სადაც არ არსებობს, და გადაჭრა იქ, სადაც შეუძლებელია."
-          ],
-          "actions": [
-            "მკურნალობას არ ექვემდებარება."
-          ]
-        },
-        {
-          "key": "crazy",
-          "label": "საკმაოდ შერეკილი",
-          "verdict": "იდეების სეზონური აფეთქება. შერეკილობის ინდექსი: 64%.",
-          "strengths": [
-            "კამათში იმარჯვებ მაშინაც, როცა თავადაც არ გჯერა."
-          ],
-          "actions": [
-            "ერთი იდეა მაინც დაასრულე, სანამ შემდეგს დაიწყებ."
-          ]
-        },
-        {
-          "key": "sane",
+          "key": "suspiciously-normal",
           "label": "საეჭვოდ ნორმალური",
-          "verdict": "ზედმეტი საღი აზრი. შერეკილობის ინდექსი: 23%.",
+          "verdict": "ყველაფერს წინასწარ ითვლი, ამოწმებ და მერე კიდევ ერთხელ ამოწმებ. იმდენად ნორმალური ხარ, რომ უკვე გარკვეულ ეჭვებს იწვევ.",
           "strengths": [
-            "ზუსტად იცი, როდის უნდა გაჩერდე."
+            "ნამეტან ბოდიშს გიხდი, მაგრამ მგონი, ცოტა მეტი გამბედაობა გმართებს."
           ],
           "actions": [
-            "ერთხელ მაინც სცადე ის, რაც ყველას შეუძლებლად მიაჩნია."
-          ]
+            "დღეში ორჯერ „რატომაც არა?“ სასურველია ჭამის შემდეგ."
+          ],
+          "comment": "„რა უნდა ადამიანს ცაში?“",
+          "about": "Careful with their own ideas: writes the idea down and checks it in the morning, picks the easiest idea, prepares answers to every question, recommends someone experienced, waits for the full budget, re-evaluates an idea everyone calls impossible.",
+          "image": "https://res.cloudinary.com/dz4vixqpr/image/upload/v1797937445/958278750_5665122230379728_6942757346534938334_n_710a05135b.jpg"
+        },
+        {
+          "key": "last-hope-of-sense",
+          "label": "საღი აზრის უკანასკნელი იმედი",
+          "verdict": "სანამ სხვები ცათმფრენს აშენებენ, შენ ერთადერთი ხარ, ვინც კითხულობს, სად უნდა დაეშვან. ვიღაცამ ხომ უნდა იფიქროს ამაზეც.",
+          "strengths": [
+            "ხანდახან სხვებსაც მიეცი ნერვიულობის საშუალება. შენ ამ დროს რაიმე სისულელე მოიფიქრე."
+          ],
+          "actions": [
+            "საღი აზრის დოზა გაანახევრე."
+          ],
+          "comment": "„ფაეტონს ერიდე, ფაეტონს.“",
+          "about": "The realist among dreamers: doubts other people's wild plans, asks what a person wants in the sky, never thought anyone could fly, gives up after five tries, says goodbye to a dead idea with dignity, assumes they explained badly when laughed at.",
+          "image": "https://res.cloudinary.com/dz4vixqpr/image/upload/v1797937339/958205245_1855939612284215_7835522156963274645_n_780b9b4ae2.jpg"
+        },
+        {
+          "key": "secretly-crazy",
+          "label": "ფარული შერეკილი",
+          "verdict": "შენს ჩანაწერებში ისეთი იდეები ინახება, ახლობლებმა რომ ნახონ, ვეღარ გიცნობენ. ჯერჯერობით მათ შესახებ მხოლოდ შენ და შენმა ტელეფონმა იცით.",
+          "strengths": [
+            "შემდეგ ჯერზე, როცა იტყვი „ერთი სისულელე მოვიფიქრე, მაგრამ...“, წინადადება დაასრულე."
+          ],
+          "actions": [
+            "ყოველ დილით ერთი ხმამაღლა ნათქვამი იდეა."
+          ],
+          "comment": "„მე უნებლიედ თქვენი ბრწყინვალე იდეების მესაიდუმლე გავხდი.“",
+          "about": "Keeps wild ideas private: calm and safe in front of others, but a crazy answer slips out about their own ideas, such as starting work at 3 am or naming the idea already. Has more ideas than they show.",
+          "image": "https://res.cloudinary.com/dz4vixqpr/image/upload/v1797937337/957928585_1677085067529307_6285274911567757092_n_94a50b6feb.jpg"
+        },
+        {
+          "key": "careful-dreamer",
+          "label": "ფრთხილი მეოცნებე",
+          "verdict": "ფრენა გინდა. თანაც ნამეტნავად. უბრალოდ მანამდე ამინდის პროგნოზს, ქარის მიმართულებასა და დაბრუნების რეისს ამოწმებ.",
+          "strengths": [
+            "იდეალური მომენტის მოლოდინში შენი ცათმფრენი ვინმე სხვამ არ ააშენოს."
+          ],
+          "actions": [
+            "სამი წვეთი გამბედაობა, საჭიროებისამებრ."
+          ],
+          "comment": "„ებიჭო, გეინძერი!“",
+          "about": "Wants to fly but checks everything first: asks to see the drawings, asks for time to figure things out, checks how realistic an idea is, prepares carefully. Interested in bold things, cautious in how they get there.",
+          "image": "https://res.cloudinary.com/dz4vixqpr/image/upload/v1797937339/957927801_2421579372011185_4741304107065868580_n_a42345981b.jpg"
+        },
+        {
+          "key": "selectively-crazy",
+          "label": "შერჩევით შერეკილი",
+          "verdict": "უმეტეს დროს სრულიად გონივრულად იქცევი. საკმარისია, ერთი იდეა მართლა მოგეწონოს და შენივე შედგენილი წესებიდან არცერთი აღარ მოქმედებს.",
+          "strengths": [
+            "ხანდახან სხვის შერეკილობაშიც მიიღე მონაწილეობა. შეიძლება საკუთარივით მოგეწონოს."
+          ],
+          "actions": [
+            "კვირაში ერთი დაუგეგმავი თავგადასავალი."
+          ],
+          "comment": "„თუ კარგ საქმეზე მიდიხართ, მეც წამიყვანეთ.“",
+          "about": "Uneven: mostly sensible, safe answers, then fully crazy on one or two topics they really care about. A mix of the most careful and the most extreme answers, with little in between.",
+          "image": "https://res.cloudinary.com/dz4vixqpr/image/upload/v1797937338/957155307_1141775355566536_6097187562051128405_n_9bd2b51f0f.jpg"
+        },
+        {
+          "key": "graduate-inventor",
+          "label": "ნასტუდენტარი გამომგონებელი",
+          "verdict": "შენს იდეებში ლოგიკა ყოველთვის არის. უბრალოდ მის გასაგებად ზოგჯერ დაფა, ცარცი და რამდენიმე საათი გვჭირდება.",
+          "strengths": [
+            "ფორმულის გამოყვანას რომ მორჩები, ერთი პრაქტიკაშიც გამოცადე. იქნებ მართლა გაფრინდეს."
+          ],
+          "actions": [
+            "დაფა და სრული თავისუფლება."
+          ],
+          "comment": "„შინაგანი სიმხურვალის ფორმულა ჯერ კიდევ დასადგენია.“",
+          "about": "Logical tinkerer: explains ideas by drawing, investigates what killed a failed idea, tests what else an odd invention can do, tries the sixth attempt differently, starts with the budget there is. Mostly middle answers, thoughtful and methodical.",
+          "image": "https://res.cloudinary.com/dz4vixqpr/image/upload/v1797937339/957927410_1148691648016078_3963842783870462148_n_ac6c6da76a.jpg"
+        },
+        {
+          "key": "obsessed-with-ideas",
+          "label": "იდეებით შეპყრობილი",
+          "verdict": "როცა იდეა შეგიყვარდება, მასზე საუზმობ, სადილობ და ვახშმობ. შენს სამეგობროში ყველამ იცის, რაზე მუშაობ. ზოგს უკვე თავისი დავალებაც აქვს.",
+          "strengths": [
+            "ხანდახან იდეასაც მოანატრე თავი. იქნებ ამასობაში თვითონაც მოიფიქროს რამე."
+          ],
+          "actions": [
+            "რვასაათიანი ძილი. უწყვეტი."
+          ],
+          "comment": "„იდეა გინდათ დაღუპოთ?“",
+          "about": "Lives for their ideas: calls everyone about an idea at 3 am, already named it and is a Founder on LinkedIn, has a sixth idea before choosing among five, starts working before forgetting. Wild mostly about having and pursuing ideas.",
+          "image": "https://res.cloudinary.com/dz4vixqpr/image/upload/v1797937340/957928174_1512159854217997_7332415014326174997_n_b120212409.jpg"
+        },
+        {
+          "key": "one-foot-in-the-sky",
+          "label": "ცალი ფეხით ცაში",
+          "verdict": "სანამ სხვები მსჯელობენ, შესაძლებელია თუ არა გაფრენა, შენ უკვე ფანჯარასთან ადგილი დაიკავე. ახლა მხოლოდ ცათმფრენის აშენება დარჩა.",
+          "strengths": [
+            "მარჯვენა თვალი მითამაშებს. მგონი, შენ მართლა გაფრინდები."
+          ],
+          "actions": [
+            "ერთი წყვილი ფრთა."
+          ],
+          "comment": "„მართლა რო გაფრინდნენ?“",
+          "about": "Already on board: says yes to a friend's flying machine, asks for a seat when someone without wings says they will fly, joins any good venture they have never done, starts before anyone can talk them out of it. Wild mostly in courage and belief.",
+          "image": "https://res.cloudinary.com/dz4vixqpr/image/upload/v1797937339/958278575_1115980358063920_8826418852306889099_n_dfa70f40e9.jpg"
+        },
+        {
+          "key": "source-of-inner-fire",
+          "label": "შინაგანი სიმხურვალის წყარო",
+          "verdict": "შენი ერთი იდეით სამი ადამიანის აყოლიება შეგიძლია. მეორეთი - მთელი ოთახის. მესამეს რომ მოჰყვები, ვიღაც უკვე მასალების საყიდლადაა წასული.",
+          "strengths": [
+            "გარშემომყოფებს დროდადრო დასვენების საშუალება მიეცი. ყველას არ აქვს ამხელა შინაგანი სიმხურვალე."
+          ],
+          "actions": [
+            "აბი გლუკოზა. თანამოაზრეებსაც გაუნაწილე."
+          ],
+          "comment": "„თქვენ საქმის აზრს სწორად ჩასწვდით, მძახალო.“",
+          "about": "Carries everyone along: calls everyone connected to the idea, thinks best on stage in front of hundreds, welcomes ridicule as attention, laughs and starts explaining again. Nearly all answers wild, with energy aimed at people.",
+          "image": "https://res.cloudinary.com/dz4vixqpr/image/upload/v1797937338/958206342_1155608800781437_6167199439803934569_n_0113036e6a.jpg"
+        },
+        {
+          "key": "officially-crazy",
+          "label": "ოფიციალურად შერეკილი",
+          "verdict": "თაფლის გასაყიდად გაგიშვეს და ცათმფრენით დაბრუნდი. რას აპირებ შემდეგ, წარმოდგენაც არ გვაქვს. სხვათა შორის, არც შენ.",
+          "strengths": [
+            "შენს შემთხვევაში რეკომენდაციების გაცემას აზრი არ აქვს. მაინც შენსას იზამ."
+          ],
+          "actions": [
+            "აბი გლუკოზა."
+          ],
+          "comment": "„ხომ გითხარი, გაფრინდებიან მეთქი?“",
+          "about": "Unpredictable and absurd: patents a broken invention as a musical instrument, says the dead idea is alive, answers without words with dimpitauri, invents an idea to fund the first idea, calls the idea vertical and rotating. Nearly all answers wild and surreal.",
+          "image": "https://res.cloudinary.com/dz4vixqpr/image/upload/v1797937338/958835245_1855191962393086_1240724965799665904_n_90d72d5a96.jpg"
         }
       ]
     }

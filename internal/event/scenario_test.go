@@ -1,6 +1,7 @@
 package event
 
 import (
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"strings"
@@ -181,5 +182,111 @@ func TestTheExampleEventsScenariosAllRun(t *testing.T) {
 	ev, _ := set.Get("example-event")
 	if len(ev.Scenarios) < 2 {
 		t.Errorf("the example should show an English and a Georgian scenario, got %d", len(ev.Scenarios))
+	}
+}
+
+func leveled() Scenario {
+	q := func(text, cat string) Question {
+		return Question{Text: text, Category: cat, Options: []Option{{Text: "safe"}, {Text: "medium", Score: 1}, {Text: "crazy", Score: 2}}}
+	}
+	sc := Scenario{
+		Key: "crazy", Lang: "ka", Ask: 2,
+		Questions: []Question{q("I1", "ideas"), q("I2", "ideas"), q("N1", "nerve")},
+		Levels:    []Level{{Max: 1, Outcomes: []string{"a", "b"}}, {Max: 3, Outcomes: []string{"c", "d"}}},
+		Outcomes: []Outcome{
+			{Key: "a", Label: "A", Verdict: "A."}, {Key: "b", Label: "B", Verdict: "B."},
+			{Key: "c", Label: "C", Verdict: "C."}, {Key: "d", Label: "D", Verdict: "D."},
+		},
+	}
+	sc.Normalise()
+	return sc
+}
+
+func TestLevelsPickTheFirstCandidateOfTheBandTheScoreFallsIn(t *testing.T) {
+	sc := leveled()
+	if err := sc.Check(); err != nil {
+		t.Fatal(err)
+	}
+	cases := []struct {
+		answers []int
+		want    []string
+	}{
+		{[]int{0, 0, 0}, []string{"a", "b"}},
+		{[]int{1, 0, 0}, []string{"a", "b"}},
+		{[]int{2, 0, 0}, []string{"c", "d"}},
+		{[]int{2, 2, 2}, []string{"c", "d"}}, // past the last max lands on the last level
+	}
+	for _, c := range cases {
+		got := sc.Candidates(c.answers)
+		if len(got) != 2 || got[0].Key != c.want[0] || got[1].Key != c.want[1] {
+			t.Errorf("answers %v: got %+v, want %v", c.answers, got, c.want)
+		}
+		if p := sc.Pick(c.answers); p.Key != c.want[0] {
+			t.Errorf("answers %v: picked %s, want %s", c.answers, p.Key, c.want[0])
+		}
+	}
+}
+
+func TestCategoriesAndLevelsAreChecked(t *testing.T) {
+	cases := map[string]func(*Scenario){
+		"a question without a category": func(sc *Scenario) { sc.Questions[2].Category = "" },
+		"ask not matching categories":   func(sc *Scenario) { sc.Ask = 3 },
+		"levels out of order":           func(sc *Scenario) { sc.Levels[1].Max = 1 },
+		"a level naming no outcome":     func(sc *Scenario) { sc.Levels[0].Outcomes = []string{"nobody"} },
+		"an empty level":                func(sc *Scenario) { sc.Levels[0].Outcomes = nil },
+		"an image outside media":        func(sc *Scenario) { sc.Outcomes[0].Image = "../secret.gif" },
+		"a plain http image":            func(sc *Scenario) { sc.WaitImage = "http://example.com/a.gif" },
+		"a wait too long":               func(sc *Scenario) { sc.MinWait = 60 },
+		"an empty formula":              func(sc *Scenario) { sc.Formulas = []string{" "} },
+		"a negative score":              func(sc *Scenario) { sc.Questions[0].Options[0].Score = -1 },
+	}
+	for name, breakIt := range cases {
+		sc := leveled()
+		breakIt(&sc)
+		if err := sc.Check(); err == nil {
+			t.Errorf("%s should fail the check", name)
+		}
+	}
+	sc := leveled()
+	sc.Outcomes[0].Image, sc.WaitImage = "doctor-1.gif", "https://cdn.example.com/doc.png"
+	if err := sc.Check(); err != nil {
+		t.Errorf("a media file name and an https URL are both fine: %v", err)
+	}
+}
+
+func TestADrawTakesOneQuestionPerCategoryInOrder(t *testing.T) {
+	sc := leveled()
+	if _, err := sc.Draw([]int{1, 2}); err != nil {
+		t.Errorf("one per category in order: %v", err)
+	}
+	for _, picks := range [][]int{{0, 1}, {2, 0}} {
+		if _, err := sc.Draw(picks); err == nil {
+			t.Errorf("picks %v should be refused", picks)
+		}
+	}
+}
+
+// A stand skips a scenario that fails its check, so a mistake in a shipped
+// event file would only show as missing questions at the event.
+func TestEveryShippedScenarioPassesItsCheck(t *testing.T) {
+	files, err := filepath.Glob("../../events/*.json")
+	if err != nil || len(files) == 0 {
+		t.Fatalf("no event files: %v", err)
+	}
+	for _, f := range files {
+		raw, err := os.ReadFile(f)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var ev Event
+		if err := json.Unmarshal(raw, &ev); err != nil {
+			t.Fatalf("%s: %v", f, err)
+		}
+		for _, sc := range ev.Scenarios {
+			sc.Normalise()
+			if err := sc.Check(); err != nil {
+				t.Errorf("%s: %v", f, err)
+			}
+		}
 	}
 }

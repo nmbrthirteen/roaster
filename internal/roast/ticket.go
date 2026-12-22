@@ -134,33 +134,42 @@ func (r Roast) answered(ev event.Event, terminal string) *receipt.Doc {
 	return d
 }
 
-// brief is the short questions receipt: the result and the way to the share
-// page, which keeps the answers. One strength and one action make the cut, and
-// the date shares the terminal's line.
+// brief is the short questions receipt: the result under the verdict heading,
+// the first line of each section between light rules, then the stub. The share page keeps the
+// answers, so the receipt leaves them out.
 func (r Roast) brief(ev event.Event, sc event.Scenario, title, terminal string) *receipt.Doc {
 	d := &receipt.Doc{}
 	head := receipt.Style{Align: receipt.AlignCenter, Bold: true, Double: true}
 	if len([]rune(title)) > receipt.Width()/2 {
 		head = receipt.Style{Align: receipt.AlignCenter, Bold: true, Tall: true}
 	}
+	heavy := receipt.Rule{Char: ev.HeavyRuleChar()}
+	light := receipt.Rule{Char: ev.RuleChar()}
 	d.Add(
 		gap,
 		receipt.Image{Name: ev.Receipt.Logo},
 		gap,
 		receipt.Text{Value: title, Style: head, Bleed: true},
-		receipt.Text{Value: fmt.Sprintf("#%s  |  %s", terminal, r.At.Format("2 Jan 2006, 15:04")), Style: center},
-		receipt.Rule{Char: ev.HeavyRuleChar()},
+		receipt.Text{Value: fmt.Sprintf("#%s | %s", terminal, r.At.Format("2 Jan 2006, 15:04")), Style: center},
+		heavy,
+		gap,
+		receipt.Text{Value: sc.Result.Verdict, Style: receipt.Style{Align: receipt.AlignCenter, Bold: true, Tall: true}},
 	)
 	if r.Archetype != "" {
-		d.Add(gap, receipt.Text{Value: r.Archetype, Style: receipt.Style{Align: receipt.AlignCenter, Bold: true, Tall: true}})
+		d.Add(receipt.Text{Value: r.Archetype, Style: receipt.Style{Align: receipt.AlignCenter, Bold: true, Tall: true}})
 	}
-	d.Add(gap, receipt.Para{Value: "“" + r.Verdict + "”"})
-	if len(r.Strengths) > 0 {
-		d.Add(gap, receipt.Section{Label: sc.Result.Strengths}, receipt.Para{Value: r.Strengths[0], Mark: "+ "})
+	d.Add(gap, receipt.Para{Value: r.Verdict})
+	// One line a section; the share page keeps the rest.
+	section := func(heading string, lines []string) {
+		if len(lines) == 0 || lines[0] == "" {
+			return
+		}
+		d.Add(gap, light, receipt.Text{Value: heading, Style: receipt.Style{Bold: true, Tall: true}}, light, receipt.Para{Value: lines[0]})
 	}
-	if len(r.Actions) > 0 {
-		d.Add(gap, receipt.Section{Label: sc.Result.Actions}, receipt.Para{Value: r.Actions[0], Mark: "[ ] "})
-	}
+	section(sc.Result.Strengths, r.Strengths)
+	section(sc.Result.Actions, r.Actions)
+	section(sc.Result.Comment, []string{r.Comment})
+	d.Add(gap, heavy)
 	r.compactStub(d, ev)
 	return d
 }
@@ -216,12 +225,18 @@ func (r Roast) stub(d *receipt.Doc, ev event.Event) {
 	d.Add(receipt.Cut{})
 }
 
-// compactStub is the stub for the short receipt: the hiring lines under the
-// tear line, then the QR and link last, at the foot of the paper, with single
-// feeds between them and a smaller code a phone still reads.
+// compactStub is the stub for the short receipt: the hiring lines, then the
+// QR and the share link last, at the foot of the paper, with single feeds
+// between them and a smaller code a phone still reads. The event can point
+// the QR elsewhere; the link under it stays the share page.
 func (r Roast) compactStub(d *receipt.Doc, ev event.Event) {
 	share := ev.ShareURL(r.Code)
-	d.Add(receipt.Feed{Lines: 3}, receipt.Tear{})
+	// The mark tells the share page it was opened by scanning the receipt.
+	code := share + "?s=receipt"
+	if ev.Receipt.QR != "" {
+		code = ev.Receipt.QR
+	}
+	d.Add(gap)
 	if ev.Receipt.Stub != "" {
 		d.Add(receipt.Text{Value: ev.Receipt.Stub, Style: bold})
 	}
@@ -234,7 +249,7 @@ func (r Roast) compactStub(d *receipt.Doc, ev event.Event) {
 	}
 	d.Add(
 		gap,
-		receipt.QR{Data: share + "?s=receipt", Size: 4},
+		receipt.QR{Data: code, Size: 4},
 		receipt.Text{Value: ev.Receipt.CTA, Style: center},
 		receipt.Text{Value: trimScheme(share), Style: center},
 		receipt.Cut{Tight: true},

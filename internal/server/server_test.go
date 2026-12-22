@@ -431,3 +431,56 @@ func TestAPrintFailedOnThePageReachesTheMenu(t *testing.T) {
 		t.Errorf("the menu should show the page's reason, got %q", last)
 	}
 }
+
+// One question from each category, in category order, scored by level.
+func TestACategoryStandDrawsOnePerCategoryAndScoresByLevel(t *testing.T) {
+	dir := t.TempDir()
+	raw := `{"code":"meetup","name":"Meetup","scenarios":[{"key":"levels","lang":"en","ask":2,
+		"questions":[
+			{"text":"Ideas one?","category":"ideas","options":[{"text":"safe"},{"text":"wild","score":2}]},
+			{"text":"Ideas two?","category":"ideas","options":[{"text":"safe"},{"text":"wild","score":2}]},
+			{"text":"Nerve one?","category":"nerve","options":[{"text":"safe"},{"text":"wild","score":2}]}],
+		"levels":[{"max":1,"outcomes":["calm"]},{"max":4,"outcomes":["wild"]}],
+		"outcomes":[{"key":"calm","label":"Calm","verdict":"C."},{"key":"wild","label":"Wild","verdict":"W.","comment":"Told you."}]}]}`
+	if err := os.WriteFile(filepath.Join(dir, "meetup.json"), []byte(raw), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Join(dir, "media"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "media", "wild.gif"), []byte("GIF89a"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	cfg := config.Defaults()
+	cfg.EventsDir, cfg.Event, cfg.Pack, cfg.Printer, cfg.Provider = dir, "meetup", roast.Questions, "", "demo"
+	s, err := New(Options{Config: cfg, Saved: cfg, Path: filepath.Join(t.TempDir(), "roaster.json")})
+	if err != nil {
+		t.Fatal(err)
+	}
+	h := s.Handler()
+
+	body := get(t, h, "/api/roast?questions=1,2&answers=1,1").Body.String()
+	if !strings.Contains(body, `"Wild"`) || !strings.Contains(body, `"outcome":"wild"`) || !strings.Contains(body, `"comment":"Told you."`) {
+		t.Fatalf("two wild answers score 4 and land on Wild with its comment, got %s", body)
+	}
+	if body := get(t, h, "/api/roast?questions=0,2&answers=0,0").Body.String(); !strings.Contains(body, `"Calm"`) {
+		t.Errorf("two safe answers score 0 and land on Calm, got %s", body)
+	}
+	for _, bad := range []string{
+		"/api/roast?questions=0,1&answers=0,0", // two from one category
+		"/api/roast?questions=2,0&answers=0,0", // categories out of order
+	} {
+		if w := get(t, h, bad); w.Code == http.StatusOK && !strings.Contains(w.Body.String(), `"phase":"error"`) {
+			t.Errorf("%s should be refused, got %d %s", bad, w.Code, w.Body.String())
+		}
+	}
+
+	if w := get(t, h, "/media/wild.gif"); w.Code != http.StatusOK || w.Body.String() != "GIF89a" {
+		t.Errorf("a media file should be served, got %d", w.Code)
+	}
+	for _, bad := range []string{"/media/..%2Fmeetup.json", "/media/meetup.json", "/media/Wild.GIF"} {
+		if w := get(t, h, bad); w.Code != http.StatusNotFound {
+			t.Errorf("%s should not be served, got %d", bad, w.Code)
+		}
+	}
+}
