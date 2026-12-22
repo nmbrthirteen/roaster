@@ -62,6 +62,10 @@ type entry struct {
 	LevelScore *int     `json:"levelScore,omitempty"`
 	PickedBy   string   `json:"pickedBy,omitempty"`
 	Confidence *float64 `json:"confidence,omitempty"`
+
+	// Labels are the headings the receipt printed, so the share page can
+	// print the same ones without depending on the event record.
+	Labels *scenarioWords `json:"labels,omitempty"`
 }
 
 func (a archive) Roast(ctx context.Context, req roast.Request, emit func(roast.Update)) (roast.Roast, error) {
@@ -82,6 +86,7 @@ func (a archive) Roast(ctx context.Context, req roast.Request, emit func(roast.U
 		Exhibit: r.Exhibit, Heat: r.Heat, Feed: feed, Scenario: r.Scenario, Answers: r.Answers,
 		Outcome: r.Outcome, Comment: r.Comment, Image: r.Image,
 		LevelScore: r.LevelScore, PickedBy: r.PickedBy, Confidence: r.Confidence,
+		Labels: syncFor(req).Scenario,
 	}
 	a.bg.run(func() { a.save(e) })
 	if req.Event != "" {
@@ -157,6 +162,9 @@ func dropNewer(e *entry, reply string) string {
 	case e.Confidence != nil && strings.Contains(reply, "confidence"):
 		e.Confidence = nil
 		return "confidence"
+	case e.Labels != nil && strings.Contains(reply, "labels"):
+		e.Labels = nil
+		return "labels"
 	}
 	return ""
 }

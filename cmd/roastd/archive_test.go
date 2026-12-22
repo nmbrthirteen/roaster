@@ -186,6 +186,9 @@ func TestAQuestionsRoastSavesItsScenarioAndAnswers(t *testing.T) {
 		if e.Outcome != "b" || e.Comment != "„Told you.“" || e.Image != "https://cdn.example.com/b.jpg" {
 			t.Errorf("the entry should carry the outcome, its comment and its image, got %+v", e)
 		}
+		if l := e.Labels; l == nil || l.Name != "როლი" || l.Lang != "ka" || l.Verdict != "დასკვნა" || l.Comment != "ექიმის კომენტარი" || l.Answers != "Your answers" {
+			t.Errorf("the entry should carry the receipt's headings, got %+v", l)
+		}
 	case <-time.After(5 * time.Second):
 		t.Fatal("the roast was never sent to Strapi")
 	}
@@ -253,6 +256,8 @@ func TestAStrapiWithoutTheOutcomeFieldsStillGetsTheRoast(t *testing.T) {
 			http.Error(w, `{"error":{"status":400,"name":"ValidationError","message":"Invalid key pickedBy"}}`, http.StatusBadRequest)
 		case e.Confidence != nil:
 			http.Error(w, `{"error":{"status":400,"name":"ValidationError","message":"Invalid key confidence"}}`, http.StatusBadRequest)
+		case e.Labels != nil:
+			http.Error(w, `{"error":{"status":400,"name":"ValidationError","message":"Invalid key labels"}}`, http.StatusBadRequest)
 		default:
 			w.WriteHeader(http.StatusCreated)
 		}
@@ -261,9 +266,9 @@ func TestAStrapiWithoutTheOutcomeFieldsStillGetsTheRoast(t *testing.T) {
 
 	level, confidence := 7, 0.8
 	archive{url: strapi.URL, token: "t"}.save(entry{Code: "abcde", Handle: "role", Outcome: "official", Comment: "„ხომ გითხარი?“", Image: "https://cdn.example.com/official.jpg",
-		LevelScore: &level, PickedBy: "jev", Confidence: &confidence})
+		LevelScore: &level, PickedBy: "jev", Confidence: &confidence, Labels: &scenarioWords{Key: "k", Name: "n"}})
 	last := sent[len(sent)-1]
-	if len(sent) != 7 || last.Outcome != "" || last.Comment != "" || last.Image != "" || last.LevelScore != nil || last.PickedBy != "" || last.Confidence != nil || last.Code != "abcde" {
-		t.Errorf("want the entry saved once the six new fields are dropped, got %+v", sent)
+	if len(sent) != 8 || last.Outcome != "" || last.Comment != "" || last.Image != "" || last.LevelScore != nil || last.PickedBy != "" || last.Confidence != nil || last.Labels != nil || last.Code != "abcde" {
+		t.Errorf("want the entry saved once the seven new fields are dropped, got %+v", sent)
 	}
 }
