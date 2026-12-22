@@ -135,13 +135,13 @@ type picker struct {
 	delay time.Duration
 }
 
-func (p picker) Pick(ctx context.Context, sc event.Scenario, answers []int) (string, error) {
+func (p picker) Pick(ctx context.Context, sc event.Scenario, answers []int) (string, float64, error) {
 	select {
 	case <-time.After(p.delay):
 	case <-ctx.Done():
-		return "", ctx.Err()
+		return "", 0, ctx.Err()
 	}
-	return p.key, p.err
+	return p.key, 0.7, p.err
 }
 
 func TestAPickerChoosesTheOutcomeAndItPrintsAsWritten(t *testing.T) {
@@ -176,11 +176,11 @@ func TestAFailingPickerFallsBackToThePoints(t *testing.T) {
 
 type seen struct{ keys []string }
 
-func (s *seen) Pick(ctx context.Context, sc event.Scenario, answers []int) (string, error) {
+func (s *seen) Pick(ctx context.Context, sc event.Scenario, answers []int) (string, float64, error) {
 	for _, o := range sc.Outcomes {
 		s.keys = append(s.keys, o.Key)
 	}
-	return sc.Outcomes[len(sc.Outcomes)-1].Key, nil
+	return sc.Outcomes[len(sc.Outcomes)-1].Key, 0.9, nil
 }
 
 func TestWithLevelsThePickerChoosesOnlyWithinTheLevel(t *testing.T) {
@@ -216,3 +216,46 @@ func TestOnlyAnImageURLReachesTheRoast(t *testing.T) {
 		}
 	}
 }
+
+func TestTheRoastSaysHowItsOutcomeWasPicked(t *testing.T) {
+	leveled := func() *event.Scenario {
+		sc := scenario()
+		sc.Questions[0].Options[1].Score = 1
+		sc.Outcomes = append(sc.Outcomes, event.Outcome{Key: "data", Label: "Data", Verdict: "Numbers."})
+		sc.Levels = []event.Level{{Max: 0, Outcomes: []string{"backend"}}, {Max: 1, Outcomes: []string{"frontend", "data"}}}
+		return sc
+	}
+	cases := []struct {
+		name       string
+		audit      Audit
+		answer     int
+		by         string
+		confidence *float64
+		level      int
+	}{
+		{"jev chose", Audit{Picker: &seen{}}, 1, roast.PickedJev, ptr(0.9), 1},
+		{"jev failed", Audit{Picker: picker{err: errors.New("down")}, PickTimeout: 50 * time.Millisecond}, 1, roast.PickedFallback, nil, 1},
+		{"one outcome in the level", Audit{Picker: &seen{}}, 0, roast.PickedPoints, nil, 0},
+		{"no picker", Audit{}, 1, roast.PickedPoints, nil, 1},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			r, _ := run(t, c.audit, leveled(), c.answer)
+			if r.PickedBy != c.by {
+				t.Errorf("picked by %q, want %q", r.PickedBy, c.by)
+			}
+			if (r.Confidence == nil) != (c.confidence == nil) || (r.Confidence != nil && *r.Confidence != *c.confidence) {
+				t.Errorf("confidence %v, want %v", r.Confidence, c.confidence)
+			}
+			if r.LevelScore == nil || *r.LevelScore != c.level {
+				t.Errorf("level score %v, want %d", r.LevelScore, c.level)
+			}
+		})
+	}
+
+	if r, _ := run(t, Audit{}, scenario(), 1); r.LevelScore != nil {
+		t.Errorf("a scenario without levels has no level score, got %d", *r.LevelScore)
+	}
+}
+
+func ptr(f float64) *float64 { return &f }

@@ -247,14 +247,23 @@ func TestAStrapiWithoutTheOutcomeFieldsStillGetsTheRoast(t *testing.T) {
 			http.Error(w, `{"error":{"status":400,"name":"ValidationError","message":"Invalid key comment"}}`, http.StatusBadRequest)
 		case e.Image != "":
 			http.Error(w, `{"error":{"status":400,"name":"ValidationError","message":"Invalid key image"}}`, http.StatusBadRequest)
+		case e.LevelScore != nil:
+			http.Error(w, `{"error":{"status":400,"name":"ValidationError","message":"Invalid key levelScore"}}`, http.StatusBadRequest)
+		case e.PickedBy != "":
+			http.Error(w, `{"error":{"status":400,"name":"ValidationError","message":"Invalid key pickedBy"}}`, http.StatusBadRequest)
+		case e.Confidence != nil:
+			http.Error(w, `{"error":{"status":400,"name":"ValidationError","message":"Invalid key confidence"}}`, http.StatusBadRequest)
 		default:
 			w.WriteHeader(http.StatusCreated)
 		}
 	}))
 	defer strapi.Close()
 
-	archive{url: strapi.URL, token: "t"}.save(entry{Code: "abcde", Handle: "role", Outcome: "official", Comment: "„ხომ გითხარი?“", Image: "https://cdn.example.com/official.jpg"})
-	if len(sent) != 4 || sent[3].Outcome != "" || sent[3].Comment != "" || sent[3].Image != "" || sent[3].Code != "abcde" {
-		t.Errorf("want the entry saved once the three new fields are dropped, got %+v", sent)
+	level, confidence := 7, 0.8
+	archive{url: strapi.URL, token: "t"}.save(entry{Code: "abcde", Handle: "role", Outcome: "official", Comment: "„ხომ გითხარი?“", Image: "https://cdn.example.com/official.jpg",
+		LevelScore: &level, PickedBy: "jev", Confidence: &confidence})
+	last := sent[len(sent)-1]
+	if len(sent) != 7 || last.Outcome != "" || last.Comment != "" || last.Image != "" || last.LevelScore != nil || last.PickedBy != "" || last.Confidence != nil || last.Code != "abcde" {
+		t.Errorf("want the entry saved once the six new fields are dropped, got %+v", sent)
 	}
 }

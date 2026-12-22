@@ -47,12 +47,12 @@ func serve(t *testing.T, status int, reply string, seen *request) *httptest.Serv
 func TestPickSendsTheAnswersAndOutcomes(t *testing.T) {
 	var seen request
 	srv := serve(t, 200, `{"model":"jev-1.14.0","answers":{"result":{"type":"choice","choice":"night-builder","confidence":0.6}}}`, &seen)
-	got, err := Jev{Key: "test-key", URL: srv.URL}.Pick(context.Background(), scenario(), []int{1, 1})
+	got, confidence, err := Jev{Key: "test-key", URL: srv.URL}.Pick(context.Background(), scenario(), []int{1, 1})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got != "night-builder" {
-		t.Errorf("picked %q", got)
+	if got != "night-builder" || confidence != 0.6 {
+		t.Errorf("picked %q at %v, want night-builder at 0.6", got, confidence)
 	}
 	if seen.Model != Model {
 		t.Errorf("model %q", seen.Model)
@@ -74,21 +74,21 @@ func TestPickSendsTheAnswersAndOutcomes(t *testing.T) {
 
 func TestPickRefusesAnUnknownOutcome(t *testing.T) {
 	srv := serve(t, 200, `{"answers":{"result":{"choice":"elsewhere"}}}`, nil)
-	if _, err := (Jev{Key: "test-key", URL: srv.URL}).Pick(context.Background(), scenario(), []int{0, 0}); err == nil {
+	if _, _, err := (Jev{Key: "test-key", URL: srv.URL}).Pick(context.Background(), scenario(), []int{0, 0}); err == nil {
 		t.Fatal("an outcome the scenario lacks should be an error")
 	}
 }
 
 func TestPickReportsAnHTTPError(t *testing.T) {
 	srv := serve(t, 401, `{"error":"bad key"}`, nil)
-	_, err := Jev{Key: "test-key", URL: srv.URL}.Pick(context.Background(), scenario(), []int{0, 0})
+	_, _, err := Jev{Key: "test-key", URL: srv.URL}.Pick(context.Background(), scenario(), []int{0, 0})
 	if err == nil || !strings.Contains(err.Error(), "401") {
 		t.Fatalf("got %v", err)
 	}
 }
 
 func TestPickNeedsAKey(t *testing.T) {
-	if _, err := (Jev{}).Pick(context.Background(), scenario(), []int{0, 0}); err == nil {
+	if _, _, err := (Jev{}).Pick(context.Background(), scenario(), []int{0, 0}); err == nil {
 		t.Fatal("no key should be an error")
 	}
 }
