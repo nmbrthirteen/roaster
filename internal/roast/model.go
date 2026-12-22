@@ -88,4 +88,17 @@ type Roast struct {
 	Outcome string `json:"outcome,omitempty"`
 	Comment string `json:"comment,omitempty"`
 	Image   string `json:"image,omitempty"`
+
+	// How a questions result was reached: the answers' total score on a
+	// scenario with levels, who chose the outcome (PickedJev, PickedFallback
+	// or PickedPoints), and Jev's confidence when it chose.
+	LevelScore *int     `json:"levelScore,omitempty"`
+	PickedBy   string   `json:"pickedBy,omitempty"`
+	Confidence *float64 `json:"confidence,omitempty"`
 }
+
+const (
+	PickedJev      = "jev"      // the picker model chose the outcome
+	PickedFallback = "fallback" // the picker failed or was slow, so the points chose
+	PickedPoints   = "points"   // no picker was asked
+)

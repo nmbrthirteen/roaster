@@ -59,14 +59,14 @@ type response struct {
 	} `json:"usage"`
 }
 
-// Pick returns the key of the outcome that fits the answers best. The answers
-// must have passed Scenario.Answered.
-func (j Jev) Pick(ctx context.Context, sc event.Scenario, answers []int) (string, error) {
+// Pick returns the key of the outcome that fits the answers best and Jev's
+// confidence in it. The answers must have passed Scenario.Answered.
+func (j Jev) Pick(ctx context.Context, sc event.Scenario, answers []int) (string, float64, error) {
 	if j.Key == "" {
-		return "", fmt.Errorf("no TypeSafe key")
+		return "", 0, fmt.Errorf("no TypeSafe key")
 	}
 	if len(sc.Outcomes) > maxOptions {
-		return "", fmt.Errorf("jev takes at most %d outcomes, scenario %s has %d", maxOptions, sc.Key, len(sc.Outcomes))
+		return "", 0, fmt.Errorf("jev takes at most %d outcomes, scenario %s has %d", maxOptions, sc.Key, len(sc.Outcomes))
 	}
 	model := j.Model
 	if model == "" {
@@ -86,7 +86,7 @@ func (j Jev) Pick(ctx context.Context, sc event.Scenario, answers []int) (string
 		"result": {Type: "choice", Instructions: instructions(sc), Criteria: criteria},
 	}})
 	if err != nil {
-		return "", err
+		return "", 0, err
 	}
 
 	url := j.URL
@@ -95,7 +95,7 @@ func (j Jev) Pick(ctx context.Context, sc event.Scenario, answers []int) (string
 	}
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, url, bytes.NewReader(body))
 	if err != nil {
-		return "", err
+		return "", 0, err
 	}
 	req.Header.Set("Authorization", "Bearer "+j.Key)
 	req.Header.Set("Content-Type", "application/json")
@@ -107,26 +107,26 @@ func (j Jev) Pick(ctx context.Context, sc event.Scenario, answers []int) (string
 	started := time.Now()
 	resp, err := client.Do(req)
 	if err != nil {
-		return "", fmt.Errorf("jev: %w", err)
+		return "", 0, fmt.Errorf("jev: %w", err)
 	}
 	defer resp.Body.Close()
 	raw, err := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
 	if err != nil {
-		return "", fmt.Errorf("jev: %w", err)
+		return "", 0, fmt.Errorf("jev: %w", err)
 	}
 	if resp.StatusCode != http.StatusOK {
-		return "", fmt.Errorf("jev: HTTP %d: %s", resp.StatusCode, strings.TrimSpace(string(raw[:min(len(raw), 300)])))
+		return "", 0, fmt.Errorf("jev: HTTP %d: %s", resp.StatusCode, strings.TrimSpace(string(raw[:min(len(raw), 300)])))
 	}
 	var out response
 	if err := json.Unmarshal(raw, &out); err != nil {
-		return "", fmt.Errorf("jev: reply could not be read: %w", err)
+		return "", 0, fmt.Errorf("jev: reply could not be read: %w", err)
 	}
 	a, ok := out.Answers["result"]
 	if !ok {
-		return "", fmt.Errorf("jev: reply has no answer")
+		return "", 0, fmt.Errorf("jev: reply has no answer")
 	}
 	if _, known := criteria[a.Choice]; !known {
-		return "", fmt.Errorf("jev: picked %q, which is not an outcome", a.Choice)
+		return "", 0, fmt.Errorf("jev: picked %q, which is not an outcome", a.Choice)
 	}
 	slog.Info("jev pick",
 		"model", out.Model,
@@ -136,7 +136,7 @@ func (j Jev) Pick(ctx context.Context, sc event.Scenario, answers []int) (string
 		"input_tokens", out.Usage.InputTokens,
 		"ms", time.Since(started).Milliseconds(),
 	)
-	return a.Choice, nil
+	return a.Choice, a.Confidence, nil
 }
 
 func instructions(sc event.Scenario) string {

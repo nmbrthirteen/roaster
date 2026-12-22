@@ -57,6 +57,11 @@ type entry struct {
 	Outcome  string          `json:"outcome,omitempty"`
 	Comment  string          `json:"comment,omitempty"`
 	Image    string          `json:"image,omitempty"`
+
+	// How the questions result was picked, for reading results in Strapi.
+	LevelScore *int     `json:"levelScore,omitempty"`
+	PickedBy   string   `json:"pickedBy,omitempty"`
+	Confidence *float64 `json:"confidence,omitempty"`
 }
 
 func (a archive) Roast(ctx context.Context, req roast.Request, emit func(roast.Update)) (roast.Roast, error) {
@@ -76,6 +81,7 @@ func (a archive) Roast(ctx context.Context, req roast.Request, emit func(roast.U
 		Actions: r.Actions, Strengths: r.Strengths, Findings: r.Findings, Habits: r.Habits, Story: r.Story,
 		Exhibit: r.Exhibit, Heat: r.Heat, Feed: feed, Scenario: r.Scenario, Answers: r.Answers,
 		Outcome: r.Outcome, Comment: r.Comment, Image: r.Image,
+		LevelScore: r.LevelScore, PickedBy: r.PickedBy, Confidence: r.Confidence,
 	}
 	a.bg.run(func() { a.save(e) })
 	if req.Event != "" {
@@ -142,6 +148,15 @@ func dropNewer(e *entry, reply string) string {
 	case e.Image != "" && strings.Contains(reply, "image"):
 		e.Image = ""
 		return "image"
+	case e.LevelScore != nil && strings.Contains(reply, "levelScore"):
+		e.LevelScore = nil
+		return "levelScore"
+	case e.PickedBy != "" && strings.Contains(reply, "pickedBy"):
+		e.PickedBy = ""
+		return "pickedBy"
+	case e.Confidence != nil && strings.Contains(reply, "confidence"):
+		e.Confidence = nil
+		return "confidence"
 	}
 	return ""
 }

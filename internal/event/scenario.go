@@ -425,10 +425,7 @@ func (sc Scenario) Candidates(answers []int) []Outcome {
 	if len(sc.Levels) == 0 {
 		return []Outcome{sc.Pick(answers)}
 	}
-	total := 0
-	for i, a := range answers {
-		total += sc.Questions[i].Options[a].Score
-	}
+	total := sc.Total(answers)
 	level := sc.Levels[len(sc.Levels)-1]
 	for _, l := range sc.Levels {
 		if total <= l.Max {
@@ -445,6 +442,16 @@ func (sc Scenario) Candidates(answers []int) []Outcome {
 		}
 	}
 	return out
+}
+
+// Total is the sum of the answered options' scores, the number Levels band.
+// The answers must have passed Answered.
+func (sc Scenario) Total(answers []int) int {
+	total := 0
+	for i, a := range answers {
+		total += sc.Questions[i].Options[a].Score
+	}
+	return total
 }
 
 // Scenario finds one of the event's scenarios by key, falling back to the

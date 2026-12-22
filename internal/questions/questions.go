@@ -27,10 +27,10 @@ const (
 
 var ErrNoScenario = errors.New("this stand has no questions set up for its event")
 
-// Picker chooses the outcome that fits the answers, by key. The answers have
-// passed Scenario.Answered.
+// Picker chooses the outcome that fits the answers, by key, with its
+// confidence from 0 to 1. The answers have passed Scenario.Answered.
 type Picker interface {
-	Pick(ctx context.Context, sc event.Scenario, answers []int) (string, error)
+	Pick(ctx context.Context, sc event.Scenario, answers []int) (key string, confidence float64, err error)
 }
 
 // Audit is the questions pack's provider. It runs the same on the stand in
@@ -77,7 +77,7 @@ func (a Audit) Roast(ctx context.Context, req roast.Request, emit func(roast.Upd
 	}
 
 	emit(roast.Update{Phase: roast.PhaseVerdict, Label: "Writing your result"})
-	out := a.pick(ctx, sc, req.Answers)
+	out, by, confidence := a.pick(ctx, sc, req.Answers)
 	page := a.write(ctx, sc, req.Answers, out)
 
 	r := roast.Roast{
@@ -97,6 +97,14 @@ func (a Audit) Roast(ctx context.Context, req roast.Request, emit func(roast.Upd
 	// A media file name only exists on the stand; the share page needs a URL.
 	if strings.HasPrefix(out.Image, "https://") {
 		r.Image = out.Image
+	}
+	r.PickedBy = by
+	if by == roast.PickedJev {
+		r.Confidence = &confidence
+	}
+	if len(sc.Levels) > 0 {
+		total := sc.Total(req.Answers)
+		r.LevelScore = &total
 	}
 	emit(roast.Update{Phase: roast.PhaseVerdict, Verdict: page.Verdict})
 	emit(roast.Update{Phase: roast.PhaseDone, Roast: &r})
@@ -119,17 +127,18 @@ func stock(o event.Outcome) verdict.Page {
 
 // pick is the picker's choice among the answers' candidates, or the
 // scenario's own pick when there is no picker, nothing to choose between, or
-// the picker fails.
-func (a Audit) pick(ctx context.Context, sc event.Scenario, answers []int) event.Outcome {
+// the picker fails. It says which of those happened, and the picker's
+// confidence when it chose.
+func (a Audit) pick(ctx context.Context, sc event.Scenario, answers []int) (event.Outcome, string, float64) {
 	if a.Picker == nil {
-		return sc.Pick(answers)
+		return sc.Pick(answers), roast.PickedPoints, 0
 	}
 	// With levels, the picker chooses within the level the score landed in.
 	// Without them, it chooses among every outcome.
 	if len(sc.Levels) > 0 {
 		candidates := sc.Candidates(answers)
 		if len(candidates) == 1 {
-			return candidates[0]
+			return candidates[0], roast.PickedPoints, 0
 		}
 		sc.Outcomes = candidates
 	}
@@ -140,17 +149,17 @@ func (a Audit) pick(ctx context.Context, sc event.Scenario, answers []int) event
 	ctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
 
-	key, err := a.Picker.Pick(ctx, sc, answers)
+	key, confidence, err := a.Picker.Pick(ctx, sc, answers)
 	if err == nil {
 		for _, o := range sc.Outcomes {
 			if o.Key == key {
-				return o
+				return o, roast.PickedJev, confidence
 			}
 		}
 		err = fmt.Errorf("picked %q, which is not an outcome", key)
 	}
 	slog.Warn("outcome fell back to the points", "pack", roast.Questions, "scenario", sc.Key, "err", err)
-	return sc.Pick(answers)
+	return sc.Pick(answers), roast.PickedFallback, 0
 }
 
 func (a Audit) write(ctx context.Context, sc event.Scenario, answers []int, o event.Outcome) verdict.Page {
