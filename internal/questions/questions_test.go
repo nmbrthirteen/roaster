@@ -203,3 +203,16 @@ func TestWithLevelsThePickerChoosesOnlyWithinTheLevel(t *testing.T) {
 		t.Errorf("a level with one outcome needs no picker: got %q, picker saw %v", r.Archetype, p.keys)
 	}
 }
+
+func TestOnlyAnImageURLReachesTheRoast(t *testing.T) {
+	for image, want := range map[string]string{
+		"https://cdn.example.com/backend.jpg": "https://cdn.example.com/backend.jpg",
+		"backend.png":                         "",
+	} {
+		sc := scenario()
+		sc.Outcomes[0].Image = image
+		if r, _ := run(t, Audit{}, sc, 0); r.Image != want {
+			t.Errorf("image %q: roast carries %q, want %q", image, r.Image, want)
+		}
+	}
+}

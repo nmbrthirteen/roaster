@@ -56,6 +56,7 @@ type entry struct {
 	Answers  []roast.Finding `json:"answers,omitempty"`
 	Outcome  string          `json:"outcome,omitempty"`
 	Comment  string          `json:"comment,omitempty"`
+	Image    string          `json:"image,omitempty"`
 }
 
 func (a archive) Roast(ctx context.Context, req roast.Request, emit func(roast.Update)) (roast.Roast, error) {
@@ -74,7 +75,7 @@ func (a archive) Roast(ctx context.Context, req roast.Request, emit func(roast.U
 		Score: r.Score, ScoreTag: r.ScoreTag, Archetype: r.Archetype, Verdict: r.Verdict, Metrics: r.Metrics,
 		Actions: r.Actions, Strengths: r.Strengths, Findings: r.Findings, Habits: r.Habits, Story: r.Story,
 		Exhibit: r.Exhibit, Heat: r.Heat, Feed: feed, Scenario: r.Scenario, Answers: r.Answers,
-		Outcome: r.Outcome, Comment: r.Comment,
+		Outcome: r.Outcome, Comment: r.Comment, Image: r.Image,
 	}
 	a.bg.run(func() { a.save(e) })
 	if req.Event != "" {
@@ -138,6 +139,9 @@ func dropNewer(e *entry, reply string) string {
 	case e.Comment != "" && strings.Contains(reply, "comment"):
 		e.Comment = ""
 		return "comment"
+	case e.Image != "" && strings.Contains(reply, "image"):
+		e.Image = ""
+		return "image"
 	}
 	return ""
 }
@@ -240,6 +244,7 @@ type scenarioWords struct {
 	Verdict   string `json:"verdict"`
 	Strengths string `json:"strengths"`
 	Actions   string `json:"actions"`
+	Comment   string `json:"comment,omitempty"`
 	Answers   string `json:"answers"`
 }
 
@@ -251,7 +256,7 @@ func syncFor(req roast.Request) eventSync {
 		r := sc.Result
 		s.Scenario = &scenarioWords{
 			Key: sc.Key, Name: sc.Name, Lang: sc.Lang, Title: r.Title,
-			Verdict: r.Verdict, Strengths: r.Strengths, Actions: r.Actions, Answers: r.Answers,
+			Verdict: r.Verdict, Strengths: r.Strengths, Actions: r.Actions, Comment: r.Comment, Answers: r.Answers,
 		}
 	}
 	return s

@@ -153,10 +153,10 @@ func (r Roast) brief(ev event.Event, sc event.Scenario, title, terminal string) 
 		receipt.Text{Value: fmt.Sprintf("#%s | %s", terminal, r.At.Format("2 Jan 2006, 15:04")), Style: center},
 		heavy,
 		gap,
-		receipt.Text{Value: sc.Result.Verdict, Style: receipt.Style{Align: receipt.AlignCenter, Bold: true, Tall: true}},
+		receipt.Text{Value: sc.Result.Verdict, Style: bold},
 	)
 	if r.Archetype != "" {
-		d.Add(receipt.Text{Value: r.Archetype, Style: receipt.Style{Align: receipt.AlignCenter, Bold: true, Tall: true}})
+		d.Add(receipt.Text{Value: r.Archetype, Style: receipt.Style{Align: receipt.AlignCenter, Bold: true, Double: true}})
 	}
 	d.Add(gap, receipt.Para{Value: r.Verdict})
 	// One line a section; the share page keeps the rest.
@@ -164,7 +164,7 @@ func (r Roast) brief(ev event.Event, sc event.Scenario, title, terminal string) 
 		if len(lines) == 0 || lines[0] == "" {
 			return
 		}
-		d.Add(gap, light, receipt.Text{Value: heading, Style: receipt.Style{Bold: true, Tall: true}}, light, receipt.Para{Value: lines[0]})
+		d.Add(gap, light, receipt.Text{Value: heading, Style: receipt.Style{Bold: true}}, light, receipt.Para{Value: lines[0]})
 	}
 	section(sc.Result.Strengths, r.Strengths)
 	section(sc.Result.Actions, r.Actions)

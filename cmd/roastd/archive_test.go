@@ -168,9 +168,9 @@ func TestAQuestionsRoastSavesItsScenarioAndAnswers(t *testing.T) {
 		Key:       "role",
 		Name:      "როლი",
 		Lang:      "ka",
-		Result:    event.Result{Verdict: "დასკვნა"},
+		Result:    event.Result{Verdict: "დასკვნა", Comment: "ექიმის კომენტარი"},
 		Questions: []event.Question{{Text: "How do you start?", Options: []event.Option{{Text: "Write code", Points: map[string]int{"b": 1}}, {Text: "Sketch it"}}}},
-		Outcomes:  []event.Outcome{{Key: "b", Label: "Backend", Verdict: "Behind the screen."}},
+		Outcomes:  []event.Outcome{{Key: "b", Label: "Backend", Verdict: "Behind the screen.", Comment: "„Told you.“", Image: "https://cdn.example.com/b.jpg"}},
 	}
 	bg := &background{ctx: context.Background()}
 	a := archive{next: questions.Audit{}, url: strapi.URL, token: "t", bg: bg, sent: &sentEvents{}}
@@ -183,6 +183,9 @@ func TestAQuestionsRoastSavesItsScenarioAndAnswers(t *testing.T) {
 		if e.Event != "meetup" || e.Scenario != "role" || len(e.Answers) != 1 || e.Answers[0].Title != "How do you start?" || e.Answers[0].Value != "Write code" {
 			t.Errorf("the entry should carry the event, scenario and each answer, got %+v", e)
 		}
+		if e.Outcome != "b" || e.Comment != "„Told you.“" || e.Image != "https://cdn.example.com/b.jpg" {
+			t.Errorf("the entry should carry the outcome, its comment and its image, got %+v", e)
+		}
 	case <-time.After(5 * time.Second):
 		t.Fatal("the roast was never sent to Strapi")
 	}
@@ -190,7 +193,7 @@ func TestAQuestionsRoastSavesItsScenarioAndAnswers(t *testing.T) {
 	select {
 	case s := <-synced:
 		w := s.Scenario
-		if s.Pack != roast.Questions || w == nil || w.Key != "role" || w.Lang != "ka" || w.Name != "როლი" || w.Verdict != "დასკვნა" || w.Answers != "Your answers" {
+		if s.Pack != roast.Questions || w == nil || w.Key != "role" || w.Lang != "ka" || w.Name != "როლი" || w.Verdict != "დასკვნა" || w.Comment != "ექიმის კომენტარი" || w.Answers != "Your answers" {
 			t.Errorf("the event should learn the pack and the scenario's words, filled where left out, got %+v %+v", s, w)
 		}
 	default:
@@ -231,7 +234,7 @@ func TestAStrapiWithoutAnswersStillGetsTheRoast(t *testing.T) {
 	}
 }
 
-func TestAStrapiWithoutOutcomeOrCommentStillGetsTheRoast(t *testing.T) {
+func TestAStrapiWithoutTheOutcomeFieldsStillGetsTheRoast(t *testing.T) {
 	var sent []entry
 	strapi := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		var body map[string]entry
@@ -242,14 +245,16 @@ func TestAStrapiWithoutOutcomeOrCommentStillGetsTheRoast(t *testing.T) {
 			http.Error(w, `{"error":{"status":400,"name":"ValidationError","message":"Invalid key outcome"}}`, http.StatusBadRequest)
 		case e.Comment != "":
 			http.Error(w, `{"error":{"status":400,"name":"ValidationError","message":"Invalid key comment"}}`, http.StatusBadRequest)
+		case e.Image != "":
+			http.Error(w, `{"error":{"status":400,"name":"ValidationError","message":"Invalid key image"}}`, http.StatusBadRequest)
 		default:
 			w.WriteHeader(http.StatusCreated)
 		}
 	}))
 	defer strapi.Close()
 
-	archive{url: strapi.URL, token: "t"}.save(entry{Code: "abcde", Handle: "role", Outcome: "official", Comment: "„ხომ გითხარი?“"})
-	if len(sent) != 3 || sent[2].Outcome != "" || sent[2].Comment != "" || sent[2].Code != "abcde" {
-		t.Errorf("want the entry saved once both new fields are dropped, got %+v", sent)
+	archive{url: strapi.URL, token: "t"}.save(entry{Code: "abcde", Handle: "role", Outcome: "official", Comment: "„ხომ გითხარი?“", Image: "https://cdn.example.com/official.jpg"})
+	if len(sent) != 4 || sent[3].Outcome != "" || sent[3].Comment != "" || sent[3].Image != "" || sent[3].Code != "abcde" {
+		t.Errorf("want the entry saved once the three new fields are dropped, got %+v", sent)
 	}
 }
