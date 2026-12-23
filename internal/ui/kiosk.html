@@ -361,6 +361,7 @@
   .verdict { font-family: var(--sora); font-size: calc(38 * var(--u)); line-height: 1.4; margin: 0; }
 
   .result-handle { font-family: var(--mono); font-size: calc(28 * var(--u)); color: var(--muted); margin: 0; }
+  #result:has(.score[hidden]) .result-handle { color: var(--white); }
   .score { margin: calc(28 * var(--u)) 0 0; font-family: var(--mono); font-weight: 700; line-height: 1; }
   .score .num { color: var(--primary); font-size: calc(238 * var(--u)); letter-spacing: -.04em; }
   .score .of { color: var(--subtle); font-size: calc(56 * var(--u)); font-weight: 400; margin-left: .15em; }
