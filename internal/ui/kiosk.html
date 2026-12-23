@@ -407,6 +407,7 @@
   .qr-frame i:nth-child(3) { top: 0; right: 0; border-left: 0; border-bottom: 0; transform-origin: top right; }
   .qr-frame i:nth-child(4) { bottom: 0; left: 0; border-right: 0; border-top: 0; transform-origin: bottom left; }
   .qr-frame i:nth-child(5) { bottom: 0; right: 0; border-left: 0; border-top: 0; transform-origin: bottom right; }
+  .qr-label { margin: calc(12 * var(--u)) 0 0; font-family: var(--sora); font-weight: 700; font-size: calc(30 * var(--u)); text-align: center; color: var(--white); }
   .take-title { margin: 0; font-family: var(--sora); font-weight: 700; font-size: calc(48 * var(--u)); color: var(--white); }
   .take-title + .take-actions { margin-top: calc(32 * var(--u)); }
   .take-sub { margin: calc(10 * var(--u)) 0 calc(32 * var(--u)); font-family: var(--sora); font-size: calc(24 * var(--u)); color: var(--muted); }
@@ -428,6 +429,12 @@
   #print[data-state="done"]::before {
     width: .35em; height: .7em; margin-top: -.2em;
     border: solid currentColor; border-width: 0 calc(4 * var(--u)) calc(4 * var(--u)) 0; transform: rotate(45deg);
+  }
+  .act.retry { display: inline-flex; align-items: center; justify-content: center; gap: calc(14 * var(--u)); }
+  .act.retry::before {
+    content: ""; flex: none; width: 1em; height: 1em; background: currentColor;
+    --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8'/%3E%3Cpath d='M21 3v5h-5'/%3E%3C/svg%3E");
+    -webkit-mask: var(--icon) center / contain no-repeat; mask: var(--icon) center / contain no-repeat;
   }
   @media (max-width: 760px) {
     .take { grid-template-columns: 1fr; justify-items: center; text-align: center; }
@@ -579,6 +586,9 @@
     #result .result-body:has(.result-image:not([hidden])) .verdict { margin: 0; text-wrap: pretty; }
     #result:has(.result-image:not([hidden])) .take { width: min(100%, calc(1280 * var(--u))); padding: calc(28 * var(--u)); }
     #result:has(.result-image:not([hidden])) .qr-frame img { width: calc(240 * var(--u)); }
+    /* The label under the QR takes its height from the code, so a two-line name still fits. */
+    #result:has(.result-image:not([hidden])) .take:has(.qr-label:not([hidden])) .qr-frame img { width: calc(196 * var(--u)); }
+    #result:has(.result-image:not([hidden])) .qr-label { margin-top: calc(6 * var(--u)); font-size: calc(26 * var(--u)); }
     #result:has(.result-image:not([hidden])) .take-title { font-size: calc(40 * var(--u)); }
     #result:has(.result-image:not([hidden])) .take-actions { flex-wrap: nowrap; }
   }
@@ -865,9 +875,12 @@
     <p class="verdict" id="finalVerdict"></p>
   </div>
   <div class="take">
-    <div class="qr-frame">
-      <img id="shareQr" alt="QR code for your full roast" width="220" height="220">
-      <i></i><i></i><i></i><i></i>
+    <div>
+      <div class="qr-frame">
+        <img id="shareQr" alt="QR code for your full roast" width="220" height="220">
+        <i></i><i></i><i></i><i></i>
+      </div>
+      <p class="qr-label" id="qrLabel" hidden></p>
     </div>
     <div>
       <p class="take-title">Take it with you</p>
@@ -944,13 +957,21 @@
   const t = { ...(words[asked && asked.lang] || words.en) };
   // A scenario can say its own result-screen words.
   if (asked && asked.result.print) t.print = asked.result.print;
-  if (asked && asked.result.scan) t.takeTitle = asked.result.scan;
+  if (asked && asked.result.again) {
+    t.again = t.done = asked.result.again;
+    $('again').classList.add('retry');
+  }
   // An image is an https URL or a file in the stand's events media folder.
   const media = name => !name ? '' : /^https:\/\//.test(name) ? name : '/media/' + encodeURIComponent(name);
   // An image that fails to load leaves no empty frame on the result.
   $('resultImage').addEventListener('error', () => { $('resultImage').hidden = true; });
   $('askBack').textContent = t.back;
   document.querySelector('#result .take-title').textContent = t.takeTitle;
+  if (asked && asked.result.scan) {
+    $('qrLabel').textContent = asked.result.scan;
+    $('qrLabel').hidden = false;
+    document.querySelector('#result .take-title').remove();
+  }
   // The QR speaks for itself on a questions result; one line less to read.
   if (asked) document.querySelector('#result .take-sub').remove();
   $('shareQr').alt = t.qr;
