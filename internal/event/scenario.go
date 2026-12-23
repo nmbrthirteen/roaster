@@ -88,7 +88,8 @@ type Result struct {
 	Answers   string `json:"answers,omitempty"`   // heading over the answers
 
 	Print string `json:"print,omitempty"` // the result screen's print button; empty is the stand's
-	Scan  string `json:"scan,omitempty"`  // the line by the result screen's QR; empty is the stand's
+	Scan  string `json:"scan,omitempty"`  // the line under the result screen's QR; empty keeps the stand's heading beside it
+	Again string `json:"again,omitempty"` // the result screen's restart button, before and after printing; empty is the stand's
 }
 
 type Question struct {

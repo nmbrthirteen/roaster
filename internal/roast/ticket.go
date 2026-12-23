@@ -143,6 +143,8 @@ func (r Roast) brief(ev event.Event, sc event.Scenario, title, terminal string) 
 	if len([]rune(title)) > receipt.Width()/2 {
 		head = receipt.Style{Align: receipt.AlignCenter, Bold: true, Tall: true}
 	}
+	// Paper is already white, so a white title needs a black bar around it.
+	head.Invert = true
 	heavy := receipt.Rule{Char: ev.HeavyRuleChar()}
 	light := receipt.Rule{Char: ev.RuleChar()}
 	d.Add(
@@ -150,6 +152,7 @@ func (r Roast) brief(ev event.Event, sc event.Scenario, title, terminal string) 
 		receipt.Image{Name: ev.Receipt.Logo},
 		gap,
 		receipt.Text{Value: title, Style: head, Bleed: true},
+		gap,
 		receipt.Text{Value: fmt.Sprintf("#%s | %s", terminal, r.At.Format("2 Jan 2006, 15:04")), Style: center},
 		heavy,
 		gap,
