@@ -35,6 +35,12 @@ var (
 	getMonitorInfo      = user32.NewProc("GetMonitorInfoW")
 	findWindow          = user32.NewProc("FindWindowW")
 	createIconFromRes   = user32.NewProc("CreateIconFromResourceEx")
+	postMessage         = user32.NewProc("PostMessageW")
+	isIconic            = user32.NewProc("IsIconic")
+	setWindowPos        = user32.NewProc("SetWindowPos")
+	getForegroundWindow = user32.NewProc("GetForegroundWindow")
+	getClassName        = user32.NewProc("GetClassNameW")
+	sendMessageTimeout  = user32.NewProc("SendMessageTimeoutW")
 	getModuleHandle     = kernel32.NewProc("GetModuleHandleW")
 	createMutex         = kernel32.NewProc("CreateMutexW")
 	createSolidBrush    = gdi32.NewProc("CreateSolidBrush")
@@ -46,7 +52,8 @@ const (
 	wsOverlappedWin = 0x00CF0000
 	wsExAppWindow   = 0x00040000
 
-	swShow = 5
+	swShow    = 5
+	swRestore = 9
 
 	wmDestroy  = 0x0002
 	wmMove     = 0x0003
@@ -54,6 +61,13 @@ const (
 	wmSetFocus = 0x0007
 	wmSetIcon  = 0x0080
 	wmTimer    = 0x0113
+
+	wmSysCommand    = 0x0112
+	wmSettingChange = 0x001A
+	wmBringBack     = 0x8001 // WM_APP + 1, the stand's own
+
+	scMinimize    = 0xF020
+	sizeMinimized = 1
 
 	iconSmall = 0
 	iconBig   = 1
