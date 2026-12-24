@@ -28,46 +28,52 @@ func TestAPhotoFitsEveryPaperWidth(t *testing.T) {
 	}
 }
 
-// However a photo goes to the printer, the paper has to show what the preview
-// does, and the ways that send less have to send much less.
-func TestEveryWayOfPrintingAPhotoPrintsTheSamePicture(t *testing.T) {
+// The margins beside a photo are not sent, and the paper still has to show what
+// the preview does.
+func TestAPhotoPrintsAsThePictureShowsIt(t *testing.T) {
 	was := Width()
 	defer SetWidth(was)
+	defer SetPhotoSize("medium")
 	for _, cols := range []int{32, 42, 48} {
 		SetWidth(cols)
-		w, h := PhotoSize()
-		bits := make([]byte, w/8*h)
-		for i := range bits {
-			bits[i] = byte(i * 37 >> 3)
-		}
-		photo, err := NewPhoto(bits)
-		if err != nil {
-			t.Fatal(err)
-		}
-		size := map[PhotoPrint]int{}
-		for _, how := range []PhotoPrint{PhotoFine, PhotoBig, PhotoLoaded} {
-			d := &Doc{}
-			d.Add(Text{Value: "above"}, Photo{Raster: *photo, Stamp: "დადასტურებულია", Print: how}, Text{Value: "below"})
-			job := d.ESCPOS(nil)
-			size[how] = len(job)
-			if loads := bytes.Contains(job, []byte{gs, '*'}) && bytes.Contains(job, []byte{gs, '/', 3}); how == PhotoLoaded && !loads {
-				t.Errorf("%d columns: the photo is not loaded before it prints", cols)
+		sent := map[string]int{}
+		for _, size := range []string{"large", "medium", "small"} {
+			if !SetPhotoSize(size) {
+				t.Fatalf("%s is not a size", size)
 			}
-
+			w, h := PhotoSize()
+			bits := make([]byte, w/8*h)
+			for i := range bits {
+				bits[i] = byte(i * 37 >> 3)
+			}
+			photo, err := NewPhoto(bits)
+			if err != nil {
+				t.Fatal(err)
+			}
+			d := &Doc{}
+			d.Add(Text{Value: "above"}, Photo{Raster: *photo, Stamp: "დადასტურებულია"}, Text{Value: "below"})
+			job := d.ESCPOS(nil)
+			sent[size] = len(job)
 			rows, img := decode(t, job), d.Picture(nil)
 			if len(rows) != img.Rect.Dy()-2*paperMargin {
-				t.Fatalf("%d columns, %q: the job is %d rows, the picture %d", cols, how, len(rows), img.Rect.Dy()-2*paperMargin)
+				t.Fatalf("%d columns, %s: the job is %d rows, the picture %d", cols, size, len(rows), img.Rect.Dy()-2*paperMargin)
 			}
 			for y, row := range rows {
 				for x := range cols * dotsPerCol {
 					if on := row[x/8]&(0x80>>(x%8)) != 0; on != (img.GrayAt(x+paperMargin, y+paperMargin).Y == 0) {
-						t.Fatalf("%d columns, %q: dot %d,%d differs from the picture", cols, how, x, y)
+						t.Fatalf("%d columns, %s: dot %d,%d differs from the picture", cols, size, x, y)
 					}
 				}
 			}
+			if !bytes.Contains(job, []byte{esc, 'a', byte(AlignCenter), gs, 'v'}) {
+				t.Errorf("%d columns, %s: the photo should go centred, without its margins", cols, size)
+			}
 		}
-		if size[PhotoBig]*3 > size[PhotoFine] || size[PhotoLoaded]*3 > size[PhotoFine] {
-			t.Errorf("%d columns: big dots should send far less: %v", cols, size)
+		if cols == 48 && (sent["medium"] > 26_000 || sent["small"] > 18_000) {
+			t.Errorf("smaller photos should send far less: %v", sent)
 		}
+	}
+	if SetPhotoSize("huge") {
+		t.Error("an unknown size should be refused")
 	}
 }
