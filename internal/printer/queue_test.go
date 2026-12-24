@@ -38,6 +38,15 @@ func TestAJobInTheWindowsQueue(t *testing.T) {
 			}
 			return st
 		}, "Out of paper", 15 * s},
+		{"slow receipt on a printer that always complains", func(d time.Duration) jobState {
+			return jobState{Started: true, Done: d > 30*s}.printerSays("Printer offline", "Printer offline")
+		}, "", 31 * s},
+		{"always complains and never takes it", func(time.Duration) jobState {
+			return jobState{}.printerSays("Printer offline", "Printer offline")
+		}, "Printer offline", 21 * s},
+		{"starts complaining during the receipt", func(time.Duration) jobState {
+			return jobState{Started: true}.printerSays("Out of paper", "")
+		}, "Out of paper", 13 * s},
 		{"never picked up, no reason given", func(time.Duration) jobState { return jobState{} }, "did not take", 21 * s},
 		{"stops without a word", func(time.Duration) jobState { return jobState{Started: true} }, "did not finish", 61 * s},
 	} {

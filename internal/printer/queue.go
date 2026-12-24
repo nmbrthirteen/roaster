@@ -21,6 +21,21 @@ type jobState struct {
 	Started bool   // the printer has begun taking it
 	Done    bool   // it has left the queue, or is kept there as printed
 	Problem string // why it is not moving, when Windows knows
+	Hint    string // what the printer was already complaining of before the job
+}
+
+// printerSays adds what the printer reports to a job that gives no reason of its
+// own. Some drivers report a problem all the time and print anyway, so one that
+// was there before the job only explains a job that fails for another reason.
+func (st jobState) printerSays(problem, before string) jobState {
+	switch {
+	case st.Done || st.Problem != "":
+	case problem == before:
+		st.Hint = problem
+	default:
+		st.Problem = problem
+	}
+	return st
 }
 
 // Windows' JOB_STATUS flags, the most useful to an operator first.
@@ -78,12 +93,19 @@ func follow(look func() (jobState, error), cancel func() error) (started bool, e
 		case !trouble.IsZero() && now.Sub(trouble) >= troubleFor:
 			return started, giveUp(cancel, errors.New(st.Problem))
 		case !started && trouble.IsZero() && now.Sub(sent) >= startWithin:
-			return started, giveUp(cancel, errors.New("Printer did not take the receipt"))
+			return started, giveUp(cancel, errors.New(withHint("Printer did not take the receipt", st.Hint)))
 		case now.Sub(sent) >= finishWithin:
-			return started, giveUp(cancel, errors.New("Printer did not finish the receipt"))
+			return started, giveUp(cancel, errors.New(withHint("Printer did not finish the receipt", st.Hint)))
 		}
 		time.Sleep(lookEvery)
 	}
+}
+
+func withHint(why, hint string) string {
+	if hint == "" {
+		return why
+	}
+	return why + ": " + hint
 }
 
 func giveUp(cancel func() error, why error) error {

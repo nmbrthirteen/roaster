@@ -743,14 +743,6 @@
   }
 
   .countdown { font-family: var(--mono); font-size: calc(26 * var(--u)); color: var(--muted); margin: calc(24 * var(--u)) 0 0; font-variant-numeric: tabular-nums; }
-  /* For staff, over the pictures so it is read before the next visitor starts. */
-  .printer-down {
-    position: fixed; z-index: 3; top: calc(32 * var(--u)); left: 50%; transform: translateX(-50%);
-    width: max-content; max-width: 90%; margin: 0; padding: calc(14 * var(--u)) calc(28 * var(--u));
-    border: 1px solid var(--danger); border-radius: calc(999 * var(--u)); background: var(--black);
-    color: var(--white); font-size: calc(24 * var(--u)); text-align: center;
-  }
-  .printer-down[hidden], #entry:not([data-active]) ~ .printer-down { display: none; }
   .note { font-family: var(--mono); font-size: calc(22 * var(--u)); color: var(--subtle); margin: calc(20 * var(--u)) 0 0; min-height: 1.3em; }
 
 
@@ -906,8 +898,6 @@
   <p class="entry-note">{{.Pack.Note}}</p>
 </section>
 
-<p class="printer-down" id="printerDown" role="status" hidden></p>
-
 <div class="kb" id="kb" role="group" aria-label="Keyboard"><div class="kb-inner" id="kbKeys"></div></div>
 
 <section class="screen" id="pick">
@@ -1054,7 +1044,6 @@
       reprint: 'Nothing came out? Print again',
       retry: 'Try again',
       printFailed: 'The receipt did not print. Scan the code to keep your result, or ask someone at the stand.',
-      printerDown: 'The printer needs attention. Please tell someone at the stand.',
       again: 'Start over',
       done: 'Done',
       photoTitle: 'Your certificate needs a photo',
@@ -1086,7 +1075,6 @@
       reprint: 'არ ამოვიდა? კიდევ დაბეჭდე',
       retry: 'კიდევ სცადე',
       printFailed: 'ქვითარი ვერ დაიბეჭდა. დაასკანერე კოდი შედეგის შესანახად ან მიმართე სტენდის თანამშრომელს.',
-      printerDown: 'პრინტერს ყურადღება სჭირდება. მიმართე სტენდის თანამშრომელს.',
       again: 'თავიდან დაწყება',
       done: 'მზადაა',
       photoTitle: 'ცნობას ფოტო სჭირდება',
@@ -3522,16 +3510,12 @@
   // Third level of supervision: the page is up but the server behind it went
   // away. Three misses is about 45 seconds, enough to ride out a restart.
   let misses = 0;
-  // What the printer says is wrong, '' when nothing is. The start screen shows
-  // it, so staff can mend the printer before a visitor needs it.
+  // What the printer says is wrong, '' when nothing is.
   const printer = {
     async ask() {
       const res = await fetch('/health', { cache: 'no-store' });
       if (!res.ok) throw new Error(res.status);
-      const problem = serial.port ? '' : (await res.json()).printerProblem;
-      $('printerDown').hidden = !problem;
-      $('printerDown').textContent = problem ? t.printerDown : '';
-      return problem;
+      return serial.port ? '' : (await res.json()).printerProblem;
     },
     // null when the server did not answer.
     look() { return this.ask().catch(() => null); },
@@ -3544,7 +3528,6 @@
       if (++misses >= 3) location.reload();
     }
   }, 15000);
-  printer.look();
 
   // A script error must not leave a dead screen in front of a queue.
   window.addEventListener('error', () => setTimeout(() => location.reload(), 5000));
