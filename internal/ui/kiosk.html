@@ -54,7 +54,14 @@
   /* A Georgian page sets its mono in FiraGO, as lifeat does. Georgian letters
      between Anonymous Pro's fixed-width spaces read as separate words. */
   :root:lang(ka) { --mono: FiraGO, "Anonymous Pro", Consolas, monospace; }
-  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  /* A touchscreen: no text to select, nothing to drag, no hover. A press shows
+     through data-pressed, set the moment a finger lands. */
+  * {
+    box-sizing: border-box; -webkit-tap-highlight-color: transparent; -webkit-touch-callout: none;
+    user-select: none; -webkit-user-select: none; -webkit-user-drag: none;
+  }
+  input { user-select: text; -webkit-user-select: text; }
+  ::selection { background: transparent; }
   /* Scrolling is allowed, pinching is not: a zoomed stand has no way back. */
   html, body { height: 100%; margin: 0; overscroll-behavior: none; touch-action: pan-x pan-y; }
   body {
@@ -128,13 +135,12 @@
 
   /* The secondary variant the hero CTA uses. */
   button {
-    font-family: var(--mono); font-weight: 600; font-style: italic; cursor: pointer;
+    font-family: var(--mono); font-weight: 600; font-style: italic; cursor: default;
     background: var(--secondary); color: var(--white); border: 0; border-radius: 0;
     transition: opacity .3s var(--ease), background .3s var(--ease);
   }
-  button:hover:not(:disabled) { font-style: normal; }
-  button:disabled { background: var(--elevated); color: var(--subtle); cursor: not-allowed; }
-  button:active:not(:disabled) { opacity: .8; }
+  button:disabled { background: var(--elevated); color: var(--subtle); }
+  button[data-pressed]:not(:disabled) { opacity: .8; transition-duration: 0s; }
   /* The stand's own keyboard, laid out like Windows' touch keyboard with its
      number row. It opens only when the handle field is tapped, and Windows'
      own keyboard never opens on the visitor screen, so its dictation, emoji
@@ -154,11 +160,11 @@
     grid-column: span 2; min-height: calc(76 * var(--u)); padding: 0; border-radius: calc(12 * var(--u));
     font-family: var(--mono); font-size: calc(34 * var(--u)); font-weight: 400; font-style: normal;
     background: var(--elevated); color: var(--white); border: 1px solid var(--border);
-    touch-action: manipulation; user-select: none; -webkit-user-select: none;
+    touch-action: manipulation;
     transition: transform .08s ease-out, background-color .08s ease-out;
   }
   .kb .digits button { grid-column: auto; min-height: calc(60 * var(--u)); font-size: calc(28 * var(--u)); background: var(--black); color: var(--muted); }
-  .kb button:active:not(:disabled) { transform: scale(.96); background: var(--border); opacity: 1; }
+  .kb button[data-pressed]:not(:disabled) { transform: scale(.96); background: var(--border); opacity: 1; }
   .kb .erase { grid-column: span 3; display: grid; place-items: center; color: var(--muted); }
   .kb .erase svg { width: calc(34 * var(--u)); height: calc(34 * var(--u)); fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linejoin: round; stroke-linecap: round; }
   .kb button:disabled { background: var(--elevated); color: var(--subtle); opacity: .45; }
@@ -168,7 +174,7 @@
   .kb .shift.on { background: var(--white); color: var(--black); border-color: var(--white); }
   .kb .enter { background: var(--primary); color: var(--black); border-color: var(--primary); font-size: calc(28 * var(--u)); font-weight: 700; }
   .kb .enter:disabled { background: var(--elevated); color: var(--subtle); border-color: var(--border); }
-  .kb .enter:active:not(:disabled) { background: var(--primary); }
+  .kb .enter[data-pressed]:not(:disabled) { background: var(--primary); }
   .kb .offset-1 { grid-column: 2 / span 2; }
   #entry { transition: transform .2s cubic-bezier(.25, 1, .5, 1); }
   @media (prefers-reduced-motion: reduce) { .kb, .kb[data-open], #entry { transition: none; } }
@@ -179,7 +185,6 @@
     background: transparent; color: var(--muted); border: 1px solid var(--border);
     font-style: normal; margin-top: calc(16 * var(--u));
   }
-  .quiet:hover:not(:disabled) { background: transparent; color: var(--white); border-color: var(--border); }
 
   /* Anchored to the bottom, so new output never moves what is there. */
   /* What the audit is doing and how far along it is, readable from a step
@@ -354,7 +359,6 @@
     font-family: var(--mono); font-style: normal; font-weight: 400; font-size: inherit;
     min-height: calc(72 * var(--u)); background: var(--black); color: var(--primary); padding: 0 4ch;
   }
-  .tmux button:hover:not(:disabled) { background: var(--elevated); }
 
   .caret { color: var(--primary); }
 
@@ -414,12 +418,13 @@
   .take-actions { display: flex; gap: calc(14 * var(--u)); flex-wrap: wrap; }
   .act { min-height: calc(76 * var(--u)); padding: 0 calc(48 * var(--u)); font-size: calc(28 * var(--u)); border-radius: calc(999 * var(--u)); white-space: nowrap; }
   .act.primary { background: var(--primary); color: var(--black); }
+  .act { transition: transform .12s ease-out, opacity .12s ease-out; }
+  .act[data-pressed]:not(:disabled) { transform: scale(.97); opacity: 1; }
   .act.ghost { background: transparent; color: var(--muted); border: 1px solid var(--border); }
-  .act.ghost:hover:not(:disabled) { color: var(--white); }
   /* Printing keeps the button green and shows its progress inside it, so the
      visitor sees the stand working instead of a button gone grey. */
   #print { display: inline-flex; align-items: center; justify-content: center; gap: calc(14 * var(--u)); }
-  #print[data-state]:disabled { background: var(--primary); color: var(--black); cursor: default; }
+  #print[data-state]:disabled { background: var(--primary); color: var(--black); }
   #print[data-state]::before { content: ""; flex: none; }
   #print[data-state="busy"]::before {
     width: .9em; height: .9em; border-radius: 50%;
@@ -461,8 +466,7 @@
     transition: transform .12s ease-out, border-color .2s var(--ease), background-color .2s var(--ease);
     touch-action: manipulation;
   }
-  .person:hover:not(:disabled) { border-color: var(--primary); }
-  .person:active:not(:disabled) { transform: scale(.98); opacity: 1; }
+  .person[data-pressed]:not(:disabled) { transform: scale(.98); opacity: 1; }
   .person .face {
     width: calc(84 * var(--u)); height: calc(84 * var(--u)); border-radius: 50%; overflow: hidden; display: grid; place-items: center;
     background: var(--elevated); color: var(--muted); font-family: var(--sora); font-weight: 600; font-size: calc(30 * var(--u));
@@ -499,11 +503,10 @@
     background: var(--elevated); color: var(--white); border: 1px solid var(--border);
     font-family: var(--sans); font-style: normal; font-weight: 400; text-align: left;
     font-size: calc(26 * var(--u)); line-height: 1.3;
-    touch-action: manipulation; user-select: none; -webkit-user-select: none;
+    touch-action: manipulation;
     transition: transform .12s ease-out, border-color .12s ease-out, background-color .12s ease-out;
   }
-  .option:hover:not(:disabled) { font-style: normal; border-color: var(--primary); }
-  .option:active:not(:disabled) { transform: scale(.98); opacity: 1; }
+  .option[data-pressed]:not(:disabled) { transform: scale(.98); opacity: 1; }
   .option .key {
     display: grid; place-items: center; width: calc(48 * var(--u)); height: calc(48 * var(--u)); border-radius: 50%;
     font-family: var(--mono); font-weight: 700; font-size: calc(22 * var(--u)); color: var(--muted);
@@ -511,7 +514,7 @@
   }
   .option[aria-pressed="true"] { border-color: var(--primary); background: color-mix(in srgb, var(--primary) 12%, var(--elevated)); }
   .option[aria-pressed="true"] .key { background: var(--primary); border-color: var(--primary); color: var(--black); }
-  .option:disabled { color: var(--white); cursor: default; }
+  .option:disabled { color: var(--white); }
   /* Pinned to the top, so the counter and the bar stay put when a question
      runs to two lines. */
   #ask { align-self: start; margin-top: calc(86 * var(--u)); }
@@ -801,7 +804,6 @@
     min-height: 64px; border-radius: 0; padding: 16px 12px; background: var(--elevated); color: var(--white);
     border: 1px solid var(--border);
   }
-  .acts button:hover:not(:disabled) { border-color: var(--primary); }
   .acts .danger { color: #ff8585; }
   .acts .danger.armed { background: var(--danger); color: var(--black); border-color: var(--danger); }
   .admin .full { width: 100%; grid-column: 1 / -1; }
@@ -1299,12 +1301,42 @@
   // whoever made it, but the browser sends no click for it. Lifting on the button
   // it went down on counts. Mouse clicks already work that way.
   let press = null, pressed = 0;
+  // Shown for a moment even on the quickest tap, so it is always seen.
+  let lit = null, litAt = 0;
+  const lightUp = button => {
+    if (lit) delete lit.dataset.pressed;
+    lit = button;
+    litAt = Date.now();
+    button.dataset.pressed = '';
+  };
+  const letGo = () => {
+    const button = lit, since = litAt;
+    if (!button) return;
+    setTimeout(() => {
+      // Pressed again meanwhile, it stays lit for the new press.
+      if (lit !== button || litAt !== since) return;
+      delete button.dataset.pressed;
+      lit = null;
+    }, Math.max(0, 120 - (Date.now() - since)));
+  };
   document.addEventListener('pointerdown', e => {
-    const button = e.isPrimary && e.pointerType !== 'mouse' && e.target.closest && e.target.closest('button');
-    press = button ? { button, id: e.pointerId, clicked: false } : null;
+    if (!e.isPrimary) return;
+    const button = e.target.closest && e.target.closest('button');
+    if (button && !button.disabled) lightUp(button);
+    press = button && e.pointerType !== 'mouse' ? { button, id: e.pointerId, clicked: false } : null;
   }, true);
-  document.addEventListener('pointercancel', () => { press = null; }, true);
+  document.addEventListener('pointercancel', () => { press = null; letGo(); }, true);
+  // Holding a finger down opens a menu on Windows, and a held picture drags.
+  ['contextmenu', 'dragstart', 'selectstart'].forEach(name => document.addEventListener(name, e => {
+    if (!(e.target.closest && e.target.closest('input'))) e.preventDefault();
+  }));
+  document.addEventListener('pointermove', e => {
+    if (!press || press.id !== e.pointerId) return;
+    const under = document.elementFromPoint(e.clientX, e.clientY);
+    if (!under || under.closest('button') !== press.button) letGo();
+  }, true);
   document.addEventListener('pointerup', e => {
+    letGo();
     const p = press;
     if (!p || p.id !== e.pointerId) return;
     const under = document.elementFromPoint(e.clientX, e.clientY);
@@ -2831,7 +2863,6 @@
 
   // Every logo on the stand opens the menu, so it is in reach from any screen.
   document.querySelectorAll('.mark, .wait-logo').forEach(mark => {
-    mark.style.cursor = 'default';
     mark.addEventListener('click', () => {
       const now = Date.now();
       admin.taps = admin.taps.filter(t => now - t < 3000).concat(now);
