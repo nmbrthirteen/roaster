@@ -2620,6 +2620,7 @@
     port: null,      // the one last opened
     chosen: false,   // this page prints, rather than the server
     opening: null,
+    last: '',        // how much the last print sent, and how long it took
 
     // Windows can hold on to a port for some seconds after the page that had it
     // is gone, and a printer moved to another socket is a new port beside the
@@ -2643,7 +2644,10 @@
               // One left half open by an unplugged cable has to be closed first.
               // On any other this fails, and that is fine.
               await port.close().catch(() => {});
-              await port.open({ baudRate: 115200 });
+              // Room for a whole receipt. The default holds 255 bytes, four
+              // rows of a photo, and a printer that runs dry stops, leaving a
+              // white line where the paper moved.
+              await port.open({ baudRate: 115200, bufferSize: 64 * 1024 });
             }
             this.port = port;
             return;
@@ -2694,11 +2698,16 @@
       if (!this.chosen) throw new Error('Connect the printer first.');
       if (!this.ready()) await this.open(4);
       const port = this.port, writer = port.writable.getWriter();
+      const began = Date.now();
       let failure = null;
       try {
-        for (let i = 0; i < bytes.length; i += 64) {
-          await inTime(writer.write(bytes.subarray(i, i + 64)), 15000);
+        for (let i = 0; i < bytes.length; i += 4096) {
+          await inTime(writer.write(bytes.subarray(i, i + 4096)), 15000);
         }
+        // A write settles once the bytes are in the buffer. Closing waits until
+        // the printer has them, and the port gives the next receipt a new stream.
+        await inTime(writer.close(), 15000);
+        this.last = `${Math.ceil(bytes.length / 1024)} KB in ${((Date.now() - began) / 1000).toFixed(1)} s`;
       } catch (err) {
         // A printer out of paper stops reading and the write never settles.
         // Aborting drops the stuck stream.
@@ -3010,6 +3019,7 @@
       <dl class="facts">
         <dt>Printer</dt><dd class="${serial.chosen ? (serial.ready() ? '' : 'warn') : s.printer ? '' : 'warn'}">${serialState}</dd>
         ${serial.chosen ? '' : `<dt>Printer status</dt><dd class="${s.printerStatus ? 'warn' : ''}">${s.printerStatus ? esc(s.printerStatus) : 'Ready'}</dd>`}
+        ${serial.chosen && serial.last ? `<dt>Last print sent</dt><dd>${serial.last}</dd>` : ''}
         <dt>Wi-Fi</dt><dd class="${s.wifi && s.wifi.connected ? '' : 'warn'}">${wifi}</dd>
         <dt>Roasts</dt><dd>${s.printed}</dd>
         <dt>Running</dt><dd>${uptime}</dd>
