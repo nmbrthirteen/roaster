@@ -253,21 +253,9 @@ func (s *Server) adminSettings(w http.ResponseWriter, r *http.Request) {
 // adminPullEvents downloads the event files from the repo into the stand's
 // events folder, so new questions reach a locked stand with one press.
 func (s *Server) adminPullEvents(w http.ResponseWriter, r *http.Request) {
-	source := s.events
-	if source == "" {
-		source = event.Source
-	}
-	dir := state.Resolve(s.st.config().EventsDir)
-	ctx, cancel := context.WithTimeout(r.Context(), 30*time.Second)
-	defer cancel()
-	got, err := event.Pull(ctx, &http.Client{Timeout: 15 * time.Second}, source, dir)
+	got, err := s.pullEvents(r.Context())
 	if err != nil {
 		http.Error(w, "Could not download the event files ("+err.Error()+"). Check the internet and try again.", http.StatusBadGateway)
-		return
-	}
-	s.st.setEventsDir(dir)
-	if err := s.st.reloadEvents(); err != nil {
-		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return
 	}
 	msg := fmt.Sprintf("Downloaded %d event files.", len(got.Saved))

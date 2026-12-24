@@ -71,6 +71,7 @@ type kioskPage struct {
 	TimeZone string
 	Snow     bool // the page still checks the season and reduced motion
 	Camera   cameraSettings
+	Revision string // the page reloads when /health gives another
 
 	// Asked is the scenario a questions stand runs; nil on any other pack.
 	Asked *event.Scenario
@@ -88,7 +89,7 @@ func (s *Server) page(w http.ResponseWriter, r *http.Request) {
 	if headline == stockHeadline {
 		headline = pack.Headline
 	}
-	page := kioskPage{Event: ev, Pack: pack, Headline: headline, Lede: pack.Lede, Lang: "en", TimeZone: s.st.config().Zone().String(), Snow: s.st.config().Snow != "off", Camera: s.camera()}
+	page := kioskPage{Event: ev, Pack: pack, Headline: headline, Lede: pack.Lede, Lang: "en", TimeZone: s.st.config().Zone().String(), Snow: s.st.config().Snow != "off", Camera: s.camera(), Revision: s.pageRevision()}
 	if pack.Lookup == roast.LookupQuestions {
 		page.Headline = pack.Headline
 		page.Lede = "This event has no questions yet. Ask anyone at the stand."
@@ -300,10 +301,14 @@ func (s *Server) receiptFailed(w http.ResponseWriter, r *http.Request) {
 
 // health is what the page and the launcher both poll to decide this is alive.
 func (s *Server) health(w http.ResponseWriter, r *http.Request) {
+	if r.URL.Query().Has("page") {
+		now := time.Now()
+		s.pageSeen.Store(&now)
+	}
 	_, spec := s.st.printer()
 	w.Header().Set("Content-Type", "application/json")
-	fmt.Fprintf(w, `{"ok":true,"uptimeSeconds":%d,"printer":%q,"printerProblem":%q,"event":%q,"terminal":%q}`+"\n",
-		int(time.Since(s.started).Seconds()), spec, s.knownTrouble(), s.st.config().Event, s.st.config().Terminal)
+	fmt.Fprintf(w, `{"ok":true,"uptimeSeconds":%d,"printer":%q,"printerProblem":%q,"revision":%q,"pageSeconds":%d,"event":%q,"terminal":%q}`+"\n",
+		int(time.Since(s.started).Seconds()), spec, s.knownTrouble(), s.pageRevision(), s.pageSeconds(), s.st.config().Event, s.st.config().Terminal)
 }
 
 func qr(w http.ResponseWriter, r *http.Request) {

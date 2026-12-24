@@ -283,6 +283,10 @@ of every image an event links to, in `pictures` beside the settings, so they sho
 at once and without internet after the first load. To change an image, give the
 new one a new link.
 
+The first start on a new version downloads the event files from GitHub by itself,
+as **Refresh events from GitHub** does, and keeps trying until the internet is up.
+Files of the same name on the stand are replaced.
+
 ## The Windows app
 
 `kiosk.exe` is the stand. It is an ordinary Windows application with its own

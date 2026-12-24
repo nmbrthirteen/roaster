@@ -42,6 +42,11 @@ const (
 
 	// Written by the server when an operator leaves through the hidden menu.
 	quitFile = ".quit"
+
+	// watchedEnv tells a window that watch opens it again whenever it closes.
+	watchedEnv = "ROASTER_WATCHED"
+	// reopenedEnv tells a window that the one before it is still closing.
+	reopenedEnv = "ROASTER_REOPENED"
 )
 
 // session is what the window is asked to show.
@@ -133,6 +138,9 @@ func serve(target string, stop <-chan struct{}) error {
 	}
 	if alive(health(target), time.Second) {
 		log.Printf("server already running")
+		if server, err := serverPath(); err == nil && isLoopback(u.Hostname()) {
+			go adopt(server, health(target), stop, 2*time.Second)
+		}
 		return nil
 	}
 	if !isLoopback(u.Hostname()) {
@@ -216,7 +224,9 @@ func watch(args []string) {
 	wait := restartDelay
 	for {
 		started := time.Now()
-		if err := exec.Command(self, args...).Run(); err != nil {
+		window := exec.Command(self, args...)
+		window.Env = append(os.Environ(), watchedEnv+"=1")
+		if err := window.Run(); err != nil {
 			log.Printf("window: %v", err)
 		}
 		if askedToQuit() {

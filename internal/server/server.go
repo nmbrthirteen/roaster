@@ -58,6 +58,9 @@ type Server struct {
 	printing chan struct{}
 	trouble  printerTrouble
 
+	revision atomic.Int64              // see pageRevision
+	pageSeen atomic.Pointer[time.Time] // see pageSeconds
+
 	designer *template.Template
 	kiosk    *template.Template
 
@@ -103,6 +106,8 @@ func New(o Options) (*Server, error) {
 		designer: template.Must(template.ParseFS(ui.FS, "preview.html")),
 		kiosk:    template.Must(template.ParseFS(ui.FS, "kiosk.html")),
 	}
+
+	s.revision.Store(s.started.UnixNano())
 
 	if o.Config.Columns != 0 && !receipt.SetWidth(o.Config.Columns) {
 		log.Printf("columns %d is not a printer width; using %d", o.Config.Columns, receipt.Width())

@@ -43,6 +43,7 @@ var (
 	sendMessageTimeout  = user32.NewProc("SendMessageTimeoutW")
 	getModuleHandle     = kernel32.NewProc("GetModuleHandleW")
 	createMutex         = kernel32.NewProc("CreateMutexW")
+	setExecutionState   = kernel32.NewProc("SetThreadExecutionState")
 	createSolidBrush    = gdi32.NewProc("CreateSolidBrush")
 )
 
