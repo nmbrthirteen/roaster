@@ -83,8 +83,8 @@ as the transport can tell:
 
 A visitor whose receipt failed can try as often as they like, and it prints by
 itself once the printer reports it is well again. After a print that seemed to
-work, one more is offered. The start screen shows a notice for staff while the
-printer reports a problem, and `/health` carries it as `printerProblem`.
+work, one more is offered. `/health` carries what the printer reports as
+`printerProblem`.
 
 `browser` is the one that makes a hosted deployment work: a page in Chrome or
 Edge, served over HTTPS or from localhost, driving the printer itself.

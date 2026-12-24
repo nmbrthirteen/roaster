@@ -88,12 +88,16 @@ func (p *winPrinter) Print(job []byte) error {
 	if p.broken.Load() {
 		job = append(append(make([]byte, 0, len(clearing)+len(job)), clearing...), job...)
 	}
+	before := ""
+	if st, err := p.Check(); err == nil {
+		before = st.Problem
+	}
 	id, err := spool(h, job)
 	if err != nil {
 		return err
 	}
 	started, err := follow(
-		func() (jobState, error) { return p.look(h, id) },
+		func() (jobState, error) { return p.look(h, id, before) },
 		func() error { return cancelJob(h, id) },
 	)
 	if err == nil {
@@ -155,7 +159,7 @@ func writePage(h syscall.Handle, job []byte) error {
 
 // look reads the job's state, and the printer's when the job gives no reason
 // for waiting.
-func (p *winPrinter) look(h syscall.Handle, id uint32) (jobState, error) {
+func (p *winPrinter) look(h syscall.Handle, id uint32, before string) (jobState, error) {
 	var need uint32
 	r, _, err := procGetJob.Call(uintptr(h), uintptr(id), 1, 0, 0, uintptr(unsafe.Pointer(&need)))
 	// Windows forgets a job once it has printed, and then calls its number an
@@ -182,7 +186,7 @@ func (p *winPrinter) look(h syscall.Handle, id uint32) (jobState, error) {
 		// A driver that will not describe its printer can still print, and the
 		// time limits cover a job it never finishes.
 		if printer, err := p.Check(); err == nil {
-			st.Problem = printer.Problem
+			st = st.printerSays(printer.Problem, before)
 		}
 	}
 	return st, nil
