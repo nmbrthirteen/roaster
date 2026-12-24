@@ -11,6 +11,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"strings"
 	"sync/atomic"
 	"syscall"
 	"time"
@@ -63,12 +64,19 @@ type host struct {
 
 	up   atomic.Bool // the server answers
 	page showing     // written from the window thread only
+
+	heard   atomic.Pointer[time.Duration] // how long ago the page last asked the server
+	watched pageWatch                     // window thread only
 }
 
 // show opens the window and returns when it closes.
 func show(s session) error {
 	runtime.LockOSThread()
 
+	if os.Getenv(reopenedEnv) != "" {
+		os.Unsetenv(reopenedEnv)
+		time.Sleep(restartDelay)
+	}
 	if !onlyOne(instanceName, className) {
 		log.Printf("already running; brought the open one to the front")
 		return nil
@@ -91,6 +99,7 @@ func (h *host) run() error {
 	}
 	defer h.tidy()
 
+	stayDrawn()
 	h.view = edge.NewChromium()
 	h.view.DataPath = state.Path("kiosk-data")
 	h.view.SetGlobalPermission(edge.CoreWebView2PermissionStateDeny)
@@ -115,6 +124,7 @@ func (h *host) run() error {
 	go h.watchServer()
 	if !h.s.window {
 		go fullBrightness()
+		stayAwake()
 		quietGestures()
 		defer restoreGestures()
 	}
@@ -268,12 +278,53 @@ func (h *host) tick() {
 		h.navigate()
 	case !h.up.Load() && h.page != waitingPage:
 		h.hold()
+	case h.page == targetPage:
+		h.checkPage()
 	}
+}
+
+// checkPage reopens a page that has stopped asking the server anything. A
+// venue's Wi-Fi sign-in page never asks, and is left for whoever opened it.
+func (h *host) checkPage() {
+	heard := h.heard.Load()
+	if h.s.window || heard == nil {
+		return
+	}
+	what := h.watched.check(time.Now(), *heard)
+	if what == pageFine {
+		return
+	}
+	if at := h.source(); strings.HasPrefix(at, "http") && !sameOrigin(at, h.s.url) {
+		h.watched = pageWatch{opened: time.Now()}
+		return
+	}
+	if what == pageReopen {
+		log.Printf("the page has gone quiet; opening it again")
+		h.navigate()
+		return
+	}
+	h.startOver()
+}
+
+// startOver ends this process and opens the window afresh, with a new browser
+// behind it.
+func (h *host) startOver() {
+	log.Printf("the page is still quiet; starting the window again")
+	if os.Getenv(watchedEnv) == "" {
+		next := exec.Command(mustExe(), os.Args[1:]...)
+		next.Env = append(os.Environ(), reopenedEnv+"=1")
+		if err := next.Start(); err != nil {
+			log.Printf("could not start the window again: %v", err)
+			return
+		}
+	}
+	os.Exit(1)
 }
 
 func (h *host) navigate() {
 	log.Printf("opening %s", h.s.url)
 	h.page = targetPage
+	h.watched.open(time.Now())
 	h.view.Navigate(h.s.url)
 }
 
@@ -295,6 +346,11 @@ func (h *host) watchServer() {
 		if alive(url, 2*time.Second) {
 			misses = 0
 			h.up.Store(true)
+			if age, known := pageAge(url, 2*time.Second); known {
+				h.heard.Store(&age)
+			} else {
+				h.heard.Store(nil)
+			}
 		} else if misses++; misses >= 3 {
 			h.up.Store(false)
 		}

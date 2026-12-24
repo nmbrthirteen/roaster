@@ -436,6 +436,11 @@
     --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8'/%3E%3Cpath d='M21 3v5h-5'/%3E%3C/svg%3E");
     -webkit-mask: var(--icon) center / contain no-repeat; mask: var(--icon) center / contain no-repeat;
   }
+  /* These screens do not scroll on a stand, so a sliding finger is never taken
+     for a scroll. */
+  @media (min-width: 761px) {
+    #entry button, #ask button, #photo button, #wait button, #result button { touch-action: none; }
+  }
   @media (max-width: 760px) {
     .take { grid-template-columns: 1fr; justify-items: center; text-align: center; }
     .take-actions { justify-content: center; }
@@ -1290,6 +1295,34 @@
   document.addEventListener('pointerdown', e => {
     if (!kb.el.contains(e.target) && e.target !== kb.target) kb.close();
   });
+  // A finger that slides a little, or stays down long, is still a press to
+  // whoever made it, but the browser sends no click for it. Lifting on the button
+  // it went down on counts. Mouse clicks already work that way.
+  let press = null, pressed = 0;
+  document.addEventListener('pointerdown', e => {
+    const button = e.isPrimary && e.pointerType !== 'mouse' && e.target.closest && e.target.closest('button');
+    press = button ? { button, id: e.pointerId, clicked: false } : null;
+  }, true);
+  document.addEventListener('pointercancel', () => { press = null; }, true);
+  document.addEventListener('pointerup', e => {
+    const p = press;
+    if (!p || p.id !== e.pointerId) return;
+    const under = document.elementFromPoint(e.clientX, e.clientY);
+    if (!under || under.closest('button') !== p.button) return;
+    setTimeout(() => {
+      if (p.clicked || p.button.disabled || !p.button.isConnected) return;
+      pressed = Date.now();
+      p.button.click();
+    }, 80);
+  }, true);
+  document.addEventListener('click', e => {
+    if (!e.isTrusted) return;
+    // The browser's own click, later than expected. By now it could land on the
+    // next screen.
+    if (Date.now() - pressed < 400) { e.stopImmediatePropagation(); e.preventDefault(); return; }
+    if (press) press.clicked = true;
+  }, true);
+
   let current = 'entry', idleTimer = null, roast = null;
   // Past this, an audit that still has not finished has stalled for good.
   let auditStarted = 0;
@@ -2552,26 +2585,69 @@
   // so the next start does not quietly open it again.
   const hasSerial = 'serial' in navigator;
   const serial = {
-    port: null,
+    port: null,      // the one last opened
+    chosen: false,   // this page prints, rather than the server
+    opening: null,
+
+    // Windows can hold on to a port for some seconds after the page that had it
+    // is gone, and a printer moved to another socket is a new port beside the
+    // old one. So every port this page may use is tried, more than once.
+    async open(tries) {
+      // Two at once would trip over each other, so the second waits its turn.
+      while (this.opening) await this.opening.catch(() => {});
+      if (this.ready()) return;
+      this.opening = this.find(tries);
+      try { await this.opening; } finally { this.opening = null; }
+    },
+    async find(tries) {
+      let failure = new Error('The printer is unplugged. Check the cable.');
+      for (let i = 0; i < tries; i++) {
+        if (i) await new Promise(done => setTimeout(done, 1000));
+        const ports = await navigator.serial.getPorts();
+        const order = ports.includes(this.port) ? [this.port, ...ports.filter(p => p !== this.port)] : ports;
+        for (const port of order) {
+          try {
+            if (!port.writable) {
+              // One left half open by an unplugged cable has to be closed first.
+              // On any other this fails, and that is fine.
+              await port.close().catch(() => {});
+              await port.open({ baudRate: 115200 });
+            }
+            this.port = port;
+            return;
+          } catch (err) { failure = err; }
+        }
+      }
+      const err = new Error('Could not open the printer: ' + failure.message);
+      err.unsent = true;
+      throw err;
+    },
+    ready() { return !!(this.port && this.port.writable); },
+
     async restore() {
       if (!hasSerial || localStorage.getItem('printVia') === 'server') return;
-      const [granted] = await navigator.serial.getPorts();
-      if (!granted) return;
-      await granted.open({ baudRate: 115200 });
-      this.port = granted;
+      if (!(await navigator.serial.getPorts()).length) return;
+      this.chosen = true;
+      while (this.chosen && !this.ready()) {
+        await this.open(1).catch(() => {}); // a print says why; this only keeps trying
+        if (!this.ready()) await new Promise(done => setTimeout(done, 5000));
+      }
     },
     async connect() {
       if (!hasSerial) throw new Error('This browser has no Web Serial.');
       const port = await navigator.serial.requestPort();
-      // Already open when it is the port this page restored on start.
-      if (!port.writable) await port.open({ baudRate: 115200 });
+      await this.queue;
+      if (this.port !== port && this.ready()) await this.port.close();
       this.port = port;
+      await this.open(5);
+      this.chosen = true;
       localStorage.setItem('printVia', 'browser');
     },
     async disconnect() {
       localStorage.setItem('printVia', 'server');
       const port = this.port;
       this.port = null;
+      this.chosen = false;
       if (port) await this.queue.then(() => port.close()).catch(() => {});
     },
     // Only one writer can hold the stream. A test print tapped while a
@@ -2582,30 +2658,25 @@
       this.queue = job.catch(() => {});
       return job;
     },
-    // An unplugged printer leaves its port closed, and plugging it back in can
-    // hand out a new one. Nothing of the job has been sent yet.
-    async reopen() {
-      await this.port.close().catch(() => {});
-      const ports = await navigator.serial.getPorts();
-      const port = ports.includes(this.port) ? this.port : ports[0];
-      if (!port) throw new Error('The printer is unplugged. Check the cable.');
-      if (!port.writable) await port.open({ baudRate: 115200 });
-      this.port = port;
-    },
     async send(bytes) {
-      if (!this.port) throw new Error('Connect the printer first.');
-      if (!this.port.writable || this.port.connected === false) await this.reopen();
-      const writer = this.port.writable.getWriter();
+      if (!this.chosen) throw new Error('Connect the printer first.');
+      if (!this.ready()) await this.open(4);
+      const port = this.port, writer = port.writable.getWriter();
+      let failure = null;
       try {
         for (let i = 0; i < bytes.length; i += 64) {
           await inTime(writer.write(bytes.subarray(i, i + 64)), 15000);
         }
       } catch (err) {
         // A printer out of paper stops reading and the write never settles.
-        // Aborting drops the stuck stream; the port hands out a fresh one.
-        await writer.abort().catch(() => {});
-        throw err;
+        // Aborting drops the stuck stream.
+        failure = err;
+        await inTime(writer.abort(), 3000).catch(() => {});
       } finally { writer.releaseLock(); }
+      if (!failure) return;
+      // The next receipt opens the port afresh.
+      await inTime(port.close(), 3000).catch(() => {});
+      throw failure;
     },
   };
   function inTime(p, ms) {
@@ -2637,14 +2708,24 @@
     },
 
     async send() {
-      if (serial.port) {
+      if (serial.chosen) {
         const res = await fetch('/receipt.bin' + location.search, { method: 'POST', body: receiptForm() });
         if (!res.ok) throw new Error(await res.text());
         const { code } = roast;
-        await serial.write(new Uint8Array(await res.arrayBuffer()));
-        reportPrinted(code);
-        return;
+        try {
+          await serial.write(new Uint8Array(await res.arrayBuffer()));
+          reportPrinted(code);
+          return;
+        } catch (err) {
+          if (!err.unsent) throw err;
+          // Nothing went out, so the server's printer can take it, if it has one.
+          try { return await this.sendByServer(); } catch { throw err; }
+        }
       }
+      return this.sendByServer();
+    },
+
+    async sendByServer() {
       // Longer than the server ever takes to print or give up, because a page
       // that stops waiting first would let a second tap print a second receipt.
       // A plain timer: a locked kiosk's WebView2 can predate AbortSignal.timeout.
@@ -2763,11 +2844,22 @@
       return;
     }
     if (current === 'photo') reset();
-    admin.pin = '';
+    admin.pin = admin.code = '';
     admin.el.hidden = false;
     clearTimeout(idleTimer);
     renderPad();
+    waitForOperator();
   }
+
+  // A code pad opened by a curious visitor, or a menu staff walked away from,
+  // must not keep the stand from the next visitor.
+  let operatorTimer = null;
+  function waitForOperator() {
+    clearTimeout(operatorTimer);
+    if (admin.el.hidden) return;
+    operatorTimer = setTimeout(() => installSeen ? waitForOperator() : closeAdmin(), admin.code ? 5 * 60 * 1000 : 45000);
+  }
+  ['pointerdown', 'keydown'].forEach(e => document.addEventListener(e, waitForOperator));
 
   function closeAdmin() {
     lens.close();
@@ -2881,12 +2973,12 @@
     const wifi = s.wifi && s.wifi.connected
       ? `${esc(s.wifi.ssid)} ${s.wifi.signal}%`
       : 'not connected';
-    const serialState = serial.port ? 'connected in browser' : (s.printer ? esc(s.printer) : 'none selected');
+    const serialState = serial.chosen ? (serial.ready() ? 'connected in browser' : 'in browser, port not open') : (s.printer ? esc(s.printer) : 'none selected');
 
     admin.body.innerHTML = `
       <dl class="facts">
-        <dt>Printer</dt><dd class="${serial.port || s.printer ? '' : 'warn'}">${serialState}</dd>
-        ${serial.port ? '' : `<dt>Printer status</dt><dd class="${s.printerStatus ? 'warn' : ''}">${s.printerStatus ? esc(s.printerStatus) : 'Ready'}</dd>`}
+        <dt>Printer</dt><dd class="${serial.chosen ? (serial.ready() ? '' : 'warn') : s.printer ? '' : 'warn'}">${serialState}</dd>
+        ${serial.chosen ? '' : `<dt>Printer status</dt><dd class="${s.printerStatus ? 'warn' : ''}">${s.printerStatus ? esc(s.printerStatus) : 'Ready'}</dd>`}
         <dt>Wi-Fi</dt><dd class="${s.wifi && s.wifi.connected ? '' : 'warn'}">${wifi}</dd>
         <dt>Roasts</dt><dd>${s.printed}</dd>
         <dt>Running</dt><dd>${uptime}</dd>
@@ -2898,9 +2990,9 @@
 
       <h3>Printer</h3>
       <select id="aPrinter">
-        ${hasSerial ? `<option value="browser"${serial.port ? ' selected' : ''}>This browser, over Web Serial</option>` : ''}
+        ${hasSerial ? `<option value="browser"${serial.chosen ? ' selected' : ''}>This browser, over Web Serial</option>` : ''}
         <option value="">None</option>
-        ${(s.printers || []).map(p => `<option value="${esc(p.spec)}"${!serial.port && p.spec === s.printer ? ' selected' : ''}>${esc(p.label)}</option>`).join('')}
+        ${(s.printers || []).map(p => `<option value="${esc(p.spec)}"${!serial.chosen && p.spec === s.printer ? ' selected' : ''}>${esc(p.label)}</option>`).join('')}
       </select>
       <select id="aColumns">
         ${[[48, '80 mm paper, 48 characters a line (most printers)'], [42, '80 mm paper, 42 characters a line (narrow head)'], [32, '58 mm paper, 32 characters a line']]
@@ -3043,12 +3135,12 @@
     });
 
     on('aTest', () => act(async () => {
-      if (serial.port) { await printBytes('/test.bin'); return 'Test slip sent from this browser.'; }
+      if (serial.chosen) { await printBytes('/test.bin'); return 'Test slip sent from this browser.'; }
       return await call('/print/test', new URLSearchParams());
     }));
 
     on('aReprint', () => act(async () => {
-      if (serial.port) {
+      if (serial.chosen) {
         await printBytes('/receipt.bin?code=' + encodeURIComponent(lastCode()));
         reportPrinted(lastCode());
         return 'Reprinted from this browser.';
@@ -3211,7 +3303,7 @@
     });
     const printPhotos = pairs => act(async () => {
       const form = new URLSearchParams(pairs);
-      if (!serial.port) return await call('/print/photo', form);
+      if (!serial.chosen) return await call('/print/photo', form);
       form.set('via', 'browser');
       const res = await fetch('/print/photo', { method: 'POST', headers: { 'X-Admin-Pin': admin.code }, body: form });
       if (!res.ok) throw new Error(await res.text());
@@ -3276,7 +3368,7 @@
 
     on('aRestart', () => act(async () => {
       const msg = await call('/admin/restart', new URLSearchParams());
-      setTimeout(() => location.reload(), 4000);
+      setTimeout(reloadWhenUp, 4000);
       return msg;
     }));
 
@@ -3507,30 +3599,38 @@
     await serial.write(new Uint8Array(await res.arrayBuffer()));
   }
 
-  // Third level of supervision: the page is up but the server behind it went
-  // away. Three misses is about 45 seconds, enough to ride out a restart.
-  let misses = 0;
+  // The page the server would draw now is another one when it has restarted, on
+  // a new version perhaps, or has new events. The start screen then reloads.
+  // Asking also tells the stand's app that this page is alive.
+  const revision = {{.Revision}};
   // What the printer says is wrong, '' when nothing is.
   const printer = {
     async ask() {
-      const res = await fetch('/health', { cache: 'no-store' });
-      if (!res.ok) throw new Error(res.status);
-      return serial.port ? '' : (await res.json()).printerProblem;
+      const giveUp = new AbortController();
+      const timer = setTimeout(() => giveUp.abort(), 10000);
+      try {
+        const res = await fetch('/health?page=1', { cache: 'no-store', signal: giveUp.signal });
+        if (!res.ok) throw new Error(res.status);
+        const health = await res.json();
+        if (health.revision !== revision && current === 'entry' && admin.el.hidden && !$('handle').value) location.reload();
+        return serial.chosen ? '' : health.printerProblem;
+      } finally { clearTimeout(timer); }
     },
     // null when the server did not answer.
     look() { return this.ask().catch(() => null); },
   };
-  setInterval(async () => {
-    try {
-      await printer.ask();
-      misses = 0;
-    } catch {
-      if (++misses >= 3) location.reload();
-    }
-  }, 15000);
+  setInterval(() => printer.look(), 15000);
+  printer.look();
+
+  // Reloading while the server is away leaves a blank screen with no script on
+  // it to try again, so this waits for an answer first.
+  async function reloadWhenUp() {
+    if (await printer.look() !== null) return location.reload();
+    setTimeout(reloadWhenUp, 2000);
+  }
 
   // A script error must not leave a dead screen in front of a queue.
-  window.addEventListener('error', () => setTimeout(() => location.reload(), 5000));
+  window.addEventListener('error', () => setTimeout(reloadWhenUp, 5000));
   window.addEventListener('unhandledrejection', e => e.preventDefault());
 
   // ?screen=audit or ?screen=result jumps straight to a state, for reviewing

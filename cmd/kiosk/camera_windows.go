@@ -18,6 +18,7 @@ import (
 // Places in the WebView2 COM tables, counted from IUnknown's three.
 const (
 	controllerGetWebView = 25 // ICoreWebView2Controller::get_CoreWebView2
+	webViewGetSource     = 4  // ICoreWebView2::get_Source
 	webViewAddPermission = 23 // ICoreWebView2::add_PermissionRequested
 	permissionGetURI     = 3  // ICoreWebView2PermissionRequestedEventArgs
 	permissionGetKind    = 4

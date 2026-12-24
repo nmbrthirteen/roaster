@@ -90,6 +90,7 @@ func main() {
 	}
 
 	go srv.WatchNetwork(context.Background())
+	go srv.RefreshAfterUpdate(context.Background(), version.Version, state.Path("events-version"))
 	log.Printf("roaster listening on %s, terminal #%s", cfg.Addr, srv.Terminal())
 	log.Fatal(http.ListenAndServe(cfg.Addr, srv.Handler()))
 }
