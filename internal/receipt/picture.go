@@ -38,6 +38,8 @@ type pictureSink struct {
 
 func (p *pictureSink) band(r Raster) { p.place(r.Width, r.Height, AlignLeft, r.at) }
 
+func (p *pictureSink) photo(r Raster, _ bool) { p.band(r) }
+
 // text never arrives: the picture always draws the letters, in the fonts the
 // default mode sends.
 func (p *pictureSink) text(Line) {}

@@ -34,6 +34,10 @@ type Config struct {
 	// paper. Empty is medium.
 	CameraLook string `json:"cameraLook,omitempty"`
 
+	// CameraPrint is how the photo goes to the printer: "big" in bigger dots,
+	// "loaded" in bigger dots from the printer's own memory. Empty is every dot.
+	CameraPrint string `json:"cameraPrint,omitempty"`
+
 	Printer   string `json:"printer"`           // tcp:host:9100, lp:queue or file:path
 	Columns   int    `json:"columns,omitempty"` // characters per line; empty is 48
 	Text      string `json:"text,omitempty"`    // "font" lets the printer draw letters; empty draws them as an image

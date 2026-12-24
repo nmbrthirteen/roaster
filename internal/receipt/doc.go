@@ -87,6 +87,9 @@ type Line struct {
 	Bitmap *Raster
 	Alt    string
 
+	// Print is how a photo's bitmap goes to the printer.
+	Print PhotoPrint
+
 	// Bleed pads to the full printable width instead of sitting inside the gutter.
 	Bleed bool
 

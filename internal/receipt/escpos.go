@@ -49,6 +49,7 @@ type sink interface {
 	band(r Raster)
 	text(ln Line) // a line the printer sets in its own font
 	image(r Raster, a Align)
+	photo(r Raster, loaded bool) // drawn in dots of two by two
 	qr(data string, size int, a Align)
 	cut()
 }
@@ -84,6 +85,9 @@ func (d *Doc) walk(assets Assets, s sink, drawn bool) {
 				flush()
 				s.image(r, ln.Style.Align)
 			}
+		case ln.Bitmap != nil && ln.Print != PhotoFine:
+			flush()
+			s.photo(*ln.Bitmap, ln.Print == PhotoLoaded)
 		case ln.Bitmap != nil:
 			add(*ln.Bitmap)
 		case ln.Text != "" && (drawn || !inCodePage(ln.Text)):
@@ -154,7 +158,7 @@ func (s escposSink) band(r Raster) {
 		for _, u := range used[y:end] {
 			xb = max(xb, u)
 		}
-		writeRasterHeader(s.b, xb, end-y)
+		writeRasterHeader(s.b, 0, xb, end-y)
 		for row := y; row < end; row++ {
 			s.b.Write(r.Bits[row*full : row*full+xb])
 		}
@@ -179,6 +183,56 @@ func (s escposSink) text(ln Line) {
 func (s escposSink) image(r Raster, a Align) {
 	writeAlign(s.b, a)
 	writeRaster(s.b, r)
+}
+
+// loadedMost is what a printer's memory for a downloaded image holds, in blocks
+// of eight by eight dots, and loadedRows its height in blocks.
+const (
+	loadedMost = 1536
+	loadedRows = 48
+)
+
+func (s escposSink) photo(r Raster, loaded bool) {
+	writeAlign(s.b, AlignLeft)
+	small := halved(r)
+	xb, rows := 1, 0
+	for y := range small.Height {
+		for x := range small.Width {
+			if small.at(x, y) {
+				xb, rows = max(xb, x/8+1), y+1
+			}
+		}
+	}
+	high := (rows + 7) / 8
+	if loaded && high > 0 && high <= loadedRows && xb*high <= loadedMost {
+		// The image goes column by column, from the left.
+		s.b.Write([]byte{gs, '*', byte(xb), byte(high)})
+		for x := range xb * 8 {
+			for block := range high {
+				var v byte
+				for bit := range 8 {
+					if y := block*8 + bit; y < small.Height && small.at(x, y) {
+						v |= 0x80 >> bit
+					}
+				}
+				s.b.WriteByte(v)
+			}
+		}
+		s.b.Write([]byte{gs, '/', 3})
+		rows = high * 8
+	} else {
+		full := (small.Width + 7) / 8
+		for y := 0; y < rows; y += bandRows {
+			end := min(y+bandRows, rows)
+			writeRasterHeader(s.b, 3, xb, end-y)
+			for row := y; row < end; row++ {
+				s.b.Write(small.Bits[row*full : row*full+xb])
+			}
+		}
+	}
+	if rest := r.Height - 2*rows; rest > 0 {
+		s.band(blankRaster(r.Width, rest))
+	}
 }
 
 func (s escposSink) qr(data string, size int, a Align) {
@@ -238,11 +292,12 @@ func writeQR(b *bytes.Buffer, data string, size int) {
 }
 
 func writeRaster(b *bytes.Buffer, r Raster) {
-	writeRasterHeader(b, (r.Width+7)/8, r.Height)
+	writeRasterHeader(b, 0, (r.Width+7)/8, r.Height)
 	b.Write(r.Bits)
 	b.WriteByte(lf)
 }
 
-func writeRasterHeader(b *bytes.Buffer, xb, rows int) {
-	b.Write([]byte{gs, 'v', '0', 0, byte(xb % 256), byte(xb / 256), byte(rows % 256), byte(rows / 256)})
+// A scale of 3 prints every dot twice as wide and twice as tall, 0 as it is.
+func writeRasterHeader(b *bytes.Buffer, scale byte, xb, rows int) {
+	b.Write([]byte{gs, 'v', '0', scale, byte(xb % 256), byte(xb / 256), byte(rows % 256), byte(rows / 256)})
 }

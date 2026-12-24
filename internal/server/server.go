@@ -113,6 +113,11 @@ func New(o Options) (*Server, error) {
 		log.Printf("columns %d is not a printer width; using %d", o.Config.Columns, receipt.Width())
 	}
 	receipt.SetTextAsImage(o.Config.Text != "font")
+	if how := receipt.PhotoPrint(o.Config.CameraPrint); how.Valid() {
+		receipt.SetHowPhotosPrint(how)
+	} else {
+		log.Printf("camera print %q is not known; photos print in full detail", o.Config.CameraPrint)
+	}
 	if err := s.st.reloadEvents(); err != nil {
 		return nil, fmt.Errorf("events: %w", err)
 	}

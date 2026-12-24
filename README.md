@@ -248,6 +248,12 @@ face, sharpen it, keep texture in dark hair and fade the background to white.
 **Print every look to compare** prints one test photo in all of them, so pick the
 best on the stand's own paper.
 
+**Photo printing** chooses how the photo goes to the printer. A printer on a
+serial cable runs out of data part way through a photo in full detail and stops,
+which leaves white lines across it. **Big dots** sends a quarter of the data.
+**Big dots, loaded first** also has the printer hold the whole photo before it
+starts. **Find the way with no white lines** prints one test photo in all three.
+
 **Test camera** shows the live picture, takes a test photo and prints it. If the
 camera does not open for a visitor, they get their result without a photo and
 the menu's last error says why. A browser only allows the camera on `localhost`
