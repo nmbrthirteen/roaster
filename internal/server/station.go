@@ -1,9 +1,15 @@
 package server
 
 import (
+	"encoding/json"
+	"errors"
 	"fmt"
+	"io/fs"
+	"log"
 	"net"
 	"net/url"
+	"os"
+	"path/filepath"
 	"regexp"
 	"strconv"
 	"sync"
@@ -136,18 +142,13 @@ func (s *station) setCameraAt(v string) error {
 	return config.Save(path, saved)
 }
 
-// setCameraPrint is how the photo goes to the printer.
-func (s *station) setCameraPrint(v string) error {
-	if v == "fine" {
-		v = ""
+// setCameraSize is how big the photo prints.
+func (s *station) setCameraSize(v string) error {
+	if !receipt.SetPhotoSize(v) {
+		return fmt.Errorf("the photo size is large, medium or small")
 	}
-	how := receipt.PhotoPrint(v)
-	if !how.Valid() {
-		return fmt.Errorf("the photo prints fine, big or loaded")
-	}
-	receipt.SetHowPhotosPrint(how)
 	s.mu.Lock()
-	s.cfg.CameraPrint, s.saved.CameraPrint = v, v
+	s.cfg.CameraSize, s.saved.CameraSize = v, v
 	saved, path := s.saved, s.path
 	s.mu.Unlock()
 	return config.Save(path, saved)
@@ -275,14 +276,48 @@ func (s *station) setModelProvider(v string) error {
 	return config.Save(path, saved)
 }
 
+// keep holds a finished roast for its receipt. The last one is also written
+// down, so it still prints after the app restarts. A photo is never encoded.
 func (s *station) keep(r roast.Roast) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if s.roasts == nil {
-		s.roasts = map[string]roast.Roast{}
-	}
 	s.roasts[r.Code] = r
 	s.lastRoast = &r
+	raw, err := json.Marshal(r)
+	if err == nil {
+		err = os.WriteFile(lastRoastPath(s.path), raw, 0o600)
+	}
+	if err != nil {
+		log.Printf("the last receipt will not survive a restart: %v", err)
+	}
+}
+
+// restore brings back the last roast from before a restart.
+func (s *station) restore() {
+	raw, err := os.ReadFile(lastRoastPath(s.path))
+	if errors.Is(err, fs.ErrNotExist) {
+		return
+	}
+	var r roast.Roast
+	if err == nil {
+		err = json.Unmarshal(raw, &r)
+	}
+	if err == nil && r.Code == "" {
+		err = errors.New("it has no code")
+	}
+	if err != nil {
+		log.Printf("the last receipt could not be read: %v", err)
+		return
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.roasts[r.Code] = r
+	s.lastRoast = &r
+}
+
+// lastRoastPath is beside the settings file.
+func lastRoastPath(settings string) string {
+	return filepath.Join(filepath.Dir(settings), "last-receipt.json")
 }
 
 func (s *station) recall(code string) (roast.Roast, bool) {

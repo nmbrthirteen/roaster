@@ -57,7 +57,7 @@ type adminState struct {
 	Uptime        int                 `json:"uptimeSeconds"`
 	Printed       int                 `json:"printed"`
 	LastError     string              `json:"lastError,omitempty"`
-	Reprint       bool                `json:"canReprint"`
+	LastCode      string              `json:"lastCode"` // the receipt a reprint prints; empty is none yet
 	Platform      string              `json:"platform"`
 	Version       string              `json:"version"`
 	Camera        cameraSettings      `json:"camera"`
@@ -106,6 +106,10 @@ func (s *Server) adminState(w http.ResponseWriter, r *http.Request) {
 	cfg := s.st.config()
 	_, spec := s.st.printer()
 	printed, lastErr, last := s.st.stats()
+	lastCode := ""
+	if last != nil {
+		lastCode = last.Code
+	}
 	wifi, _ := netconf.Current()
 	ev := s.pick(r)
 	var choices []scenarioChoice
@@ -137,7 +141,7 @@ func (s *Server) adminState(w http.ResponseWriter, r *http.Request) {
 		Uptime:        int(time.Since(s.started).Seconds()),
 		Printed:       printed,
 		LastError:     lastErr,
-		Reprint:       last != nil,
+		LastCode:      lastCode,
 		Platform:      runtime.GOOS,
 		Version:       version.Version,
 		Camera:        s.camera(),
@@ -198,8 +202,8 @@ func (s *Server) adminSettings(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	if v := r.FormValue("cameraPrint"); v != "" {
-		if err := s.st.setCameraPrint(v); err != nil {
+	if v := r.FormValue("cameraSize"); v != "" {
+		if err := s.st.setCameraSize(v); err != nil {
 			http.Error(w, err.Error(), http.StatusBadRequest)
 			return
 		}

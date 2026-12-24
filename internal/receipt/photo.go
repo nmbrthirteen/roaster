@@ -7,43 +7,33 @@ import (
 	"sync/atomic"
 )
 
-// PhotoPrint is how a photo gets on the paper. A printer that runs out of data
-// part way stops, and the paper moves before it goes on, which leaves a white
-// line across the picture. A serial cable is slower than the print head, so
-// there a photo in full detail always does.
-type PhotoPrint string
-
 const (
-	PhotoFine PhotoPrint = "" // every dot the head has
-	// PhotoBig sends a quarter of the dots and has the printer draw each one
-	// twice as wide and twice as tall.
-	PhotoBig PhotoPrint = "big"
-	// PhotoLoaded puts the big dots in the printer's memory first, and only then
-	// has it print them, so it never waits for data.
-	PhotoLoaded PhotoPrint = "loaded"
-)
-
-func (p PhotoPrint) Valid() bool { return p == PhotoFine || p == PhotoBig || p == PhotoLoaded }
-
-var photoPrint atomic.Value
-
-func init() { photoPrint.Store(PhotoFine) }
-
-// HowPhotosPrint is what this stand's photos use.
-func HowPhotosPrint() PhotoPrint { return photoPrint.Load().(PhotoPrint) }
-
-func SetHowPhotosPrint(p PhotoPrint) { photoPrint.Store(p) }
-
-const (
-	photoMost   = 480   // dots across; a wider portrait only costs paper
-	photoBorder = 4     // even, so big dots keep the frame's edges
+	photoBorder = 3
 	stampTilt   = -0.16 // radians
 )
+
+// Dots across. Every size prints the same fine dots. On a serial cable a printer
+// runs out of data part way through a big photo and stops, the paper moves, and
+// a white line crosses the picture. A smaller photo is through before that.
+var photoWidths = map[string]int{"large": 480, "medium": 400, "small": 320}
+
+var photoMost atomic.Int64
+
+func init() { SetPhotoSize("medium") }
+
+// SetPhotoSize picks large, medium or small, and reports whether it knew it.
+func SetPhotoSize(name string) bool {
+	w, ok := photoWidths[name]
+	if ok {
+		photoMost.Store(int64(w))
+	}
+	return ok
+}
 
 // PhotoSize is the portrait this stand's paper takes, in dots. The width is a
 // whole number of bytes, so the page can send packed rows.
 func PhotoSize() (width, height int) {
-	w := min(photoMost, (Width()-2*Gutter)*dotsPerCol) &^ 7
+	w := min(int(photoMost.Load()), (Width()-2*Gutter)*dotsPerCol) &^ 7
 	return w, w * 11 / 10
 }
 
@@ -62,7 +52,6 @@ func NewPhoto(bits []byte) (*Raster, error) {
 type Photo struct {
 	Raster Raster
 	Stamp  string
-	Print  PhotoPrint
 }
 
 func (p Photo) lines() []Line {
@@ -91,10 +80,10 @@ func (p Photo) lines() []Line {
 	}
 
 	if p.Stamp != "" {
-		stamp := drawStamp(p.Stamp, p.Print != PhotoFine)
+		stamp := drawStamp(p.Stamp)
 		sw, sh := stamp.Rect.Dx(), stamp.Rect.Dy()
 		sin, cos := math.Sincos(stampTilt)
-		cx, cy := float64(left+pw-sw/2-8), float64(ph-sh/2-sw/21)
+		cx, cy := float64(left+pw-sw/2-8), float64(ph-36)
 		for y := range ink.Rect.Dy() {
 			for x := range full {
 				dx, dy := float64(x)-cx, float64(y)-cy
@@ -109,61 +98,22 @@ func (p Photo) lines() []Line {
 	}
 
 	out := threshold(ink)
-	if p.Print != PhotoFine {
-		out = halved(out).doubled()
-	}
-	return []Line{{Bitmap: &out, Alt: "Photo", Print: p.Print}}
+	return []Line{{Bitmap: &out, Alt: "Photo", Photo: true}}
 }
 
-// halved keeps one dot of every two by two, black when at least half of them are.
-func halved(r Raster) Raster {
-	out := blankRaster(r.Width/2, r.Height/2)
-	for y := range out.Height {
-		for x := range out.Width {
-			ink := 0
-			for _, on := range []bool{r.at(2*x, 2*y), r.at(2*x+1, 2*y), r.at(2*x, 2*y+1), r.at(2*x+1, 2*y+1)} {
-				if on {
-					ink++
-				}
-			}
-			if ink >= 2 {
-				out.set(x, y)
-			}
-		}
-	}
-	return out
-}
-
-func (r Raster) doubled() Raster {
-	out := blankRaster(2*r.Width, 2*r.Height)
-	for y := range out.Height {
-		for x := range out.Width {
-			if r.at(x/2, y/2) {
-				out.set(x, y)
-			}
-		}
-	}
-	return out
-}
-
-// drawStamp sets the words in a double frame, or for big dots in larger letters
-// and a plain frame, so they stay readable. The caller holds drawMu.
-func drawStamp(words string, big bool) *image.Alpha {
-	const side, above = 16, 8
-	cell, row, size := 14, 34, 24
-	if big {
-		cell, row, size = 20, 46, 36
-	}
+// drawStamp sets the words in a double frame. The caller holds drawMu.
+func drawStamp(words string) *image.Alpha {
+	const cell, row, side, above = 14, 34, 16, 8
 	runes := []rune(words)
 	w, h := len(runes)*cell+2*side, row+2*above
 	img := image.NewAlpha(image.Rect(0, 0, w, h))
 	for y := range h {
 		for x := range w {
-			if d := min(x, y, w-1-x, h-1-y); d < 4 || d == 6 && !big {
+			if d := min(x, y, w-1-x, h-1-y); d < 4 || d == 6 {
 				img.Pix[y*img.Stride+x] = 0xFF
 			}
 		}
 	}
-	facesFor(true, size).draw(img, runes, side, above, row, cell)
+	facesFor(true, 24).draw(img, runes, side, above, row, cell)
 	return img
 }

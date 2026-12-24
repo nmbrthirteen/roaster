@@ -42,26 +42,26 @@ func TestTheCameraIsOffUntilTheMenuTurnsItOn(t *testing.T) {
 	}
 
 	for _, bad := range []url.Values{
-		{"camera": {"yes"}}, {"cameraAt": {"behind"}}, {"cameraTurn": {"45"}}, {"cameraTurn": {"x"}}, {"cameraLook": {"sepia"}}, {"cameraPrint": {"twice"}},
+		{"camera": {"yes"}}, {"cameraAt": {"behind"}}, {"cameraTurn": {"45"}}, {"cameraTurn": {"x"}}, {"cameraLook": {"sepia"}}, {"cameraSize": {"huge"}},
 	} {
 		if w := postForm(h, "/admin/settings", "1379", bad); w.Code != http.StatusBadRequest {
 			t.Errorf("%v: got %d, want it refused", bad, w.Code)
 		}
 	}
 
-	good := url.Values{"camera": {"on"}, "cameraAt": {"top"}, "cameraTurn": {"90"}, "cameraLook": {"original"}, "cameraPrint": {"loaded"}}
-	defer receipt.SetHowPhotosPrint(receipt.PhotoFine)
+	good := url.Values{"camera": {"on"}, "cameraAt": {"top"}, "cameraTurn": {"90"}, "cameraLook": {"original"}, "cameraSize": {"small"}}
+	defer receipt.SetPhotoSize("medium")
 	if w := postForm(h, "/admin/settings", "1379", good); w.Code != http.StatusOK {
 		t.Fatalf("got %d %s", w.Code, w.Body)
 	}
-	if page := get(t, h, "/kiosk").Body.String(); !strings.Contains(page, `"camera": {"on":true,"at":"top","turn":90,"look":"original","print":"loaded",`) {
+	if page := get(t, h, "/kiosk").Body.String(); !strings.Contains(page, `"camera": {"on":true,"at":"top","turn":90,"look":"original","size":"small","width":320,`) {
 		t.Errorf("the page should have the menu's settings")
 	}
 	saved, err := config.Load(s.st.path)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !saved.Camera || saved.CameraAt != "top" || saved.CameraTurn != 90 || saved.CameraLook != "original" || saved.CameraPrint != "loaded" {
+	if !saved.Camera || saved.CameraAt != "top" || saved.CameraTurn != 90 || saved.CameraLook != "original" || saved.CameraSize != "small" {
 		t.Errorf("a restart would lose the settings: %+v", saved)
 	}
 }
@@ -122,14 +122,6 @@ func TestTheMenuPrintsATestPhoto(t *testing.T) {
 	sheet := url.Values{"photo": {aPhoto(), aPhoto(), aPhoto(), aPhoto()}, "label": {"Original", "Soft"}, "via": {"browser"}}
 	if w := postForm(h, "/print/photo", "1379", sheet); w.Code != http.StatusOK || w.Body.Len() < 3*one {
 		t.Errorf("four looks should print on one sheet: %d, %d bytes", w.Code, w.Body.Len())
-	}
-	ways := url.Values{"photo": {aPhoto(), aPhoto(), aPhoto()}, "print": {"fine", "big", "loaded"}, "via": {"browser"}}
-	if w := postForm(h, "/print/photo", "1379", ways); w.Code != http.StatusOK || w.Body.Len() <= one || w.Body.Len() >= 2*one {
-		t.Errorf("one photo in full and two in big dots should print: %d, %d bytes", w.Code, w.Body.Len())
-	}
-	ways["print"][1] = "huge"
-	if w := postForm(h, "/print/photo", "1379", ways); w.Code != http.StatusBadRequest {
-		t.Errorf("an unknown way to print should be refused, got %d", w.Code)
 	}
 	sheet.Add("photo", aPhoto())
 	if w := postForm(h, "/print/photo", "1379", sheet); w.Code != http.StatusBadRequest {

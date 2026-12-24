@@ -108,15 +108,14 @@ func New(o Options) (*Server, error) {
 	}
 
 	s.revision.Store(s.started.UnixNano())
+	s.st.restore()
 
 	if o.Config.Columns != 0 && !receipt.SetWidth(o.Config.Columns) {
 		log.Printf("columns %d is not a printer width; using %d", o.Config.Columns, receipt.Width())
 	}
 	receipt.SetTextAsImage(o.Config.Text != "font")
-	if how := receipt.PhotoPrint(o.Config.CameraPrint); how.Valid() {
-		receipt.SetHowPhotosPrint(how)
-	} else {
-		log.Printf("camera print %q is not known; photos print in full detail", o.Config.CameraPrint)
+	if size := cmp.Or(o.Config.CameraSize, "medium"); !receipt.SetPhotoSize(size) {
+		log.Printf("photo size %q is not known; photos print medium", size)
 	}
 	if err := s.st.reloadEvents(); err != nil {
 		return nil, fmt.Errorf("events: %w", err)

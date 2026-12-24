@@ -153,7 +153,18 @@ func (s *Server) audit(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Connection", "keep-alive")
 
 	enc := json.NewEncoder(w)
+	finished := false
 	emit := func(u roast.Update) {
+		// Kept before the page hears of it: the page hangs up on the finished
+		// roast, and that can end the provider's call with an error.
+		if u.Phase == roast.PhaseDone && u.Roast != nil && u.Roast.Code != "" {
+			result := *u.Roast
+			// The stand's own clock, so the receipt prints the time in the room
+			// rather than the roast server's zone.
+			result.At = time.Now().In(s.st.config().Zone())
+			s.st.keep(result)
+			finished = true
+		}
 		fmt.Fprint(w, "data: ")
 		enc.Encode(u)
 		fmt.Fprint(w, "\n")
@@ -166,16 +177,14 @@ func (s *Server) audit(w http.ResponseWriter, r *http.Request) {
 		emit(roast.Update{Phase: roast.PhaseError, Error: errNotSetUp.Error()})
 		return
 	}
-	result, err := provider.Roast(r.Context(), req, emit)
-	if err != nil {
+	if _, err := provider.Roast(r.Context(), req, emit); err != nil {
+		if finished {
+			log.Printf("audit: the stream ended after the roast finished: %v", err)
+			return
+		}
 		s.st.note("Last audit: " + err.Error())
 		emit(roast.Update{Phase: roast.PhaseError, Error: err.Error()})
-		return
 	}
-	// The stand's own clock, so the receipt prints the time in the room rather
-	// than the roast server's zone.
-	result.At = time.Now().In(s.st.config().Zone())
-	s.st.keep(result)
 }
 
 // search finds the people a visitor's name matches, for a pack that looks
@@ -220,12 +229,14 @@ func (s *Server) search(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
+const noSuchRoast = "This result is no longer on the stand. Start again to get a new one."
+
 // receiptBytes hands the raw job to a page printing over Web Serial.
 func (s *Server) receiptBytes(w http.ResponseWriter, r *http.Request) {
 	r.Body = http.MaxBytesReader(w, r.Body, photoBody)
 	rst, ok := s.st.recall(r.FormValue("code"))
 	if !ok {
-		http.Error(w, "no such roast", http.StatusNotFound)
+		http.Error(w, noSuchRoast, http.StatusNotFound)
 		return
 	}
 	photo, err := readPhoto(r)
@@ -249,7 +260,7 @@ func (s *Server) printReceipt(w http.ResponseWriter, r *http.Request) {
 	r.Body = http.MaxBytesReader(w, r.Body, photoBody)
 	rst, ok := s.st.recall(r.FormValue("code"))
 	if !ok {
-		http.Error(w, "no such roast", http.StatusNotFound)
+		http.Error(w, noSuchRoast, http.StatusNotFound)
 		return
 	}
 	photo, err := readPhoto(r)
@@ -273,7 +284,7 @@ func (s *Server) receiptPrinted(w http.ResponseWriter, r *http.Request) {
 	}
 	rst, ok := s.st.recall(r.FormValue("code"))
 	if !ok {
-		http.Error(w, "no such roast", http.StatusNotFound)
+		http.Error(w, noSuchRoast, http.StatusNotFound)
 		return
 	}
 	s.printed(rst.Code)

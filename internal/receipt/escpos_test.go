@@ -13,12 +13,15 @@ func decode(t *testing.T, job []byte) [][]byte {
 	t.Helper()
 	full := Width() * dotsPerCol / 8
 	var rows [][]byte
-	var loaded Raster
+	centred := false
 	for i := 0; i < len(job); {
 		switch {
 		case bytes.HasPrefix(job[i:], []byte{esc, '@'}):
 			i += 2
-		case bytes.HasPrefix(job[i:], []byte{esc, '3'}), bytes.HasPrefix(job[i:], []byte{esc, 'a'}),
+		case bytes.HasPrefix(job[i:], []byte{esc, 'a'}):
+			centred = job[i+2] == byte(AlignCenter)
+			i += 3
+		case bytes.HasPrefix(job[i:], []byte{esc, '3'}),
 			bytes.HasPrefix(job[i:], []byte{esc, 't'}):
 			i += 3
 		case bytes.HasPrefix(job[i:], []byte{gs, 'V'}):
@@ -29,44 +32,17 @@ func decode(t *testing.T, job []byte) [][]byte {
 			i += 8
 			for range h {
 				row := make([]byte, full)
-				copy(row, job[i:i+xb])
+				left := 0
+				if centred {
+					left = (full - xb) / 2
+				}
+				copy(row[left:], job[i:i+xb])
 				rows = append(rows, row)
 				i += xb
 			}
-		case bytes.HasPrefix(job[i:], []byte{gs, 'v', '0', 3}):
-			xb, h := int(job[i+4])+int(job[i+5])*256, int(job[i+6])+int(job[i+7])*256
-			i += 8
-			small := Raster{Width: xb * 8, Height: h, Bits: job[i : i+xb*h]}
-			rows = append(rows, twice(small, full)...)
-			i += xb * h
-		case bytes.HasPrefix(job[i:], []byte{gs, '*'}):
-			xb, high := int(job[i+2]), int(job[i+3])
-			i += 4
-			loaded = blankRaster(xb*8, high*8)
-			for n := range xb * 8 * high * 8 {
-				if x, y := n/(high*8), n%(high*8); job[i+n/8]&(0x80>>(n%8)) != 0 {
-					loaded.set(x, y)
-				}
-			}
-			i += xb * high * 8
-		case bytes.HasPrefix(job[i:], []byte{gs, '/', 3}):
-			rows = append(rows, twice(loaded, full)...)
-			i += 3
 		default:
 			t.Fatalf("unexpected byte %#x at %d", job[i], i)
 		}
-	}
-	return rows
-}
-
-// twice is what a printer makes of an image sent at a quarter of its dots.
-func twice(r Raster, full int) [][]byte {
-	var rows [][]byte
-	big := r.doubled()
-	for y := range big.Height {
-		row := make([]byte, full)
-		copy(row, big.Bits[y*big.Width/8:(y+1)*big.Width/8])
-		rows = append(rows, row)
 	}
 	return rows
 }

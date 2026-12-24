@@ -713,11 +713,18 @@
   #photo .mark-small { margin-bottom: calc(28 * var(--u)); }
   .photo-frame { position: relative; width: calc(430 * var(--u)); padding: calc(14 * var(--u)); margin: calc(36 * var(--u)) auto 0; }
   .photo-frame canvas { display: block; width: 100%; background: var(--elevated); }
-  .photo-frame i { position: absolute; width: calc(54 * var(--u)); height: calc(54 * var(--u)); border: calc(5 * var(--u)) solid var(--primary); }
-  .photo-frame i:nth-of-type(1) { top: 0; left: 0; border-right: 0; border-bottom: 0; }
-  .photo-frame i:nth-of-type(2) { top: 0; right: 0; border-left: 0; border-bottom: 0; }
-  .photo-frame i:nth-of-type(3) { bottom: 0; left: 0; border-right: 0; border-top: 0; }
-  .photo-frame i:nth-of-type(4) { bottom: 0; right: 0; border-left: 0; border-top: 0; }
+  .photo-frame > i { position: absolute; width: calc(54 * var(--u)); height: calc(54 * var(--u)); border: calc(5 * var(--u)) solid var(--primary); }
+  .photo-frame > i:nth-of-type(1) { top: 0; left: 0; border-right: 0; border-bottom: 0; }
+  .photo-frame > i:nth-of-type(2) { top: 0; right: 0; border-left: 0; border-bottom: 0; }
+  .photo-frame > i:nth-of-type(3) { bottom: 0; left: 0; border-right: 0; border-top: 0; }
+  .photo-frame > i:nth-of-type(4) { bottom: 0; right: 0; border-left: 0; border-top: 0; }
+  .photo-wait {
+    position: absolute; inset: calc(14 * var(--u)); display: flex; flex-direction: column; align-items: center; justify-content: center;
+    color: var(--muted); font-size: calc(30 * var(--u));
+  }
+  .photo-wait[hidden] { display: none; }
+  .photo-wait .loading { gap: calc(20 * var(--u)); padding: 0 0 calc(30 * var(--u)); }
+  .photo-wait .loading i { width: calc(26 * var(--u)); height: calc(26 * var(--u)); }
   .photo-flash { position: absolute; inset: 0; background: #fff; opacity: 0; pointer-events: none; }
   .photo-flash.on { animation: photo-flash .45s ease-out; }
   @keyframes photo-flash { from { opacity: 1; } to { opacity: 0; } }
@@ -796,7 +803,7 @@
 
   .lens-view { display: block; width: min(100%, 300px); margin: 12px auto 0; background: var(--elevated); border: 1px solid var(--border); }
   .lens-view[hidden] { display: none; }
-  .panel h3 + select + select, #aCameraTurn, #aCameraLook, #aCameraPrint, #aCameraDevice { margin-top: 8px; }
+  .panel h3 + select + select, #aCameraTurn, #aCameraLook, #aCameraSize, #aCameraDevice { margin-top: 8px; }
   #aCameraDevice[hidden] { display: none; }
   .acts { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin-top: 12px; }
   .acts button, .admin .full {
@@ -937,6 +944,7 @@
   <div class="photo-frame">
     <canvas id="photoView" width="{{.Camera.Width}}" height="{{.Camera.Height}}" style="aspect-ratio: {{.Camera.Width}} / {{.Camera.Height}}"></canvas>
     <i></i><i></i><i></i><i></i>
+    <div class="photo-wait" id="photoWait" role="status" hidden><span class="loading" aria-hidden="true"><i></i><i></i><i></i></span><span id="photoWaitText"></span></div>
     <span class="photo-flash" id="photoFlash"></span>
   </div>
   <div class="photo-lens" id="photoLens">
@@ -1057,6 +1065,7 @@
       photoLede: 'Stand in the frame.',
       photoLook: 'Look<br>here',
       photoNote: 'It prints on your receipt only. We do not keep it.',
+      photoOpening: 'Opening the camera',
       photoGo: 'Take my photo',
       photoSkip: 'No photo',
       photoPose: 'Look normal',
@@ -1088,6 +1097,7 @@
       photoLede: 'ჩადექი ჩარჩოში.',
       photoLook: 'აქ<br>იყურე',
       photoNote: 'ფოტო მხოლოდ ქვითარზე დაიბეჭდება. ჩვენ არ ვინახავთ.',
+      photoOpening: 'კამერა ირთვება',
       photoGo: 'გადამიღე',
       photoSkip: 'ფოტოს გარეშეც შერეკილი ვარ',
       photoPose: 'აბა, ნორმალური სახე!',
@@ -2419,10 +2429,6 @@
   };
   const lookNames = { original: 'Original', soft: 'Improved, soft', medium: 'Improved', strong: 'Improved, strong' };
 
-  // How the photo goes to the printer. The last one a printer does not know
-  // prints as stray letters, so it stays last on the test sheet.
-  const printNames = { fine: 'Full detail', big: 'Big dots', loaded: 'Big dots, loaded first' };
-
   // The mean of the pixels within r of each one.
   function blur(from, w, h, r) {
     const across = new Float32Array(from.length), out = new Float32Array(from.length);
@@ -2475,10 +2481,8 @@
   // the canvas showing exactly that. Each dot's rounding error is spread over
   // its neighbours: all of it for an improved look, so shadows keep a few white
   // dots, and three quarters for the original (Atkinson).
-  // Big dots are two by two, for a printer that is sent only one of the four.
-  function dots(canvas, picture, name, big) {
-    let w = picture.width, h = picture.height;
-    const from = picture.data, size = big ? 2 : 1;
+  function dots(canvas, picture, name) {
+    const w = picture.width, h = picture.height, from = picture.data;
     const image = new ImageData(w, h), px = image.data;
     let grey = new Float32Array(w * h);
     for (let i = 0; i < grey.length; i++) grey[i] = (.299 * from[i * 4] + .587 * from[i * 4 + 1] + .114 * from[i * 4 + 2]) / 255;
@@ -2490,37 +2494,23 @@
       const range = Math.max(1 / 255, sorted[Math.floor(sorted.length * .98)] - low);
       grey = grey.map(v => Math.pow(Math.min(1, Math.max(0, (v - low) / range)), .8));
     }
-    const row = w / 8, out = new Uint8Array(row * h);
-    if (big) {
-      const all = grey, wide = w;
-      w /= 2;
-      h /= 2;
-      grey = new Float32Array(w * h).map((_, i) => {
-        const at = 2 * Math.floor(i / w) * wide + 2 * (i % w);
-        return (all[at] + all[at + 1] + all[at + wide] + all[at + wide + 1]) / 4;
-      });
-    }
     const spread = look
       ? [[1, 0, 7 / 16], [-1, 1, 3 / 16], [0, 1, 5 / 16], [1, 1, 1 / 16]]
       : [[1, 0], [2, 0], [-1, 1], [0, 1], [1, 1], [0, 2]].map(([dx, dy]) => [dx, dy, 1 / 8]);
+    const row = w / 8, out = new Uint8Array(row * h);
     for (let y = 0; y < h; y++) {
       // An improved look goes back and forth, so its dots form no slanting lines.
       const way = look && y % 2 ? -1 : 1;
       for (let n = 0; n < w; n++) {
         const x = way < 0 ? w - 1 - n : n, i = y * w + x;
         const ink = grey[i] < .5, error = grey[i] - (ink ? 0 : 1);
+        if (ink) out[y * row + (x >> 3)] |= 0x80 >> (x & 7);
         for (const [dx, dy, part] of spread) {
           const to = x + dx * way;
           if (to >= 0 && to < w && y + dy < h) grey[(y + dy) * w + to] += error * part;
         }
-        for (let down = y * size; down < (y + 1) * size; down++) {
-          for (let across = x * size; across < (x + 1) * size; across++) {
-            const dot = (down * picture.width + across) * 4;
-            px[dot] = px[dot + 1] = px[dot + 2] = ink ? 0 : 255;
-            px[dot + 3] = 255;
-            if (ink) out[down * row + (across >> 3)] |= 0x80 >> (across & 7);
-          }
-        }
+        px[i * 4] = px[i * 4 + 1] = px[i * 4 + 2] = ink ? 0 : 255;
+        px[i * 4 + 3] = 255;
       }
     }
     canvas.getContext('2d').putImageData(image, 0, 0);
@@ -2560,9 +2550,12 @@
       $('photoLens').hidden = $('photoLook').hidden = false;
       $('photoCount').hidden = true;
       $('photoGo').disabled = true;
+      $('photoWaitText').textContent = t.photoOpening;
+      $('photoWait').hidden = false;
       const view = $('photoView');
       view.getContext('2d').clearRect(0, 0, view.width, view.height);
       lens.open(view, camera, true).then(() => {
+        $('photoWait').hidden = true;
         $('photoGo').disabled = false;
       }, err => {
         // No camera is the stand's problem. The visitor carries on to the
@@ -2592,7 +2585,7 @@
     },
 
     shoot() {
-      this.taken = dots($('photoView'), lens.shoot($('photoView'), camera), camera.look, camera.print !== 'fine');
+      this.taken = dots($('photoView'), lens.shoot($('photoView'), camera), camera.look);
       this.state = 'taken';
       this.say(t.photoTaken, t.photoTakenLede, t.photoTakenNote, t.photoKeep, t.photoAgain);
       $('photoLens').hidden = true;
@@ -3088,7 +3081,7 @@
       <div class="acts">
         ${hasSerial ? '<button id="aConnect">Connect printer</button>' : ''}
         <button id="aTest">Test slip</button>
-        <button id="aReprint" class="full"${s.canReprint ? '' : ' disabled'}>Reprint the last receipt</button>
+        <button id="aReprint" class="full"${s.lastCode ? '' : ' disabled'}>Reprint the last receipt</button>
       </div>
 
       <h3>Wi-Fi</h3>
@@ -3142,8 +3135,9 @@
         ${Object.entries({ original: 'Photo look: original', medium: 'Photo look: improved', soft: 'Photo look: improved, soft', strong: 'Photo look: improved, strong' })
           .map(([v, label]) => `<option value="${v}"${v === s.camera.look ? ' selected' : ''}>${label}</option>`).join('')}
       </select>
-      <select id="aCameraPrint" aria-label="Photo printing">
-        ${Object.entries(printNames).map(([v, label]) => `<option value="${v}"${v === s.camera.print ? ' selected' : ''}>Photo printing: ${label.toLowerCase()}</option>`).join('')}
+      <select id="aCameraSize" aria-label="Photo size">
+        ${[['large', 'Photo size: large, can leave white lines on a slow cable'], ['medium', 'Photo size: medium'], ['small', 'Photo size: small, if medium still leaves white lines']]
+          .map(([v, label]) => `<option value="${v}"${v === s.camera.size ? ' selected' : ''}>${label}</option>`).join('')}
       </select>
       <select id="aCameraDevice" aria-label="Which camera" hidden></select>
       <canvas class="lens-view" id="aLens" width="${s.camera.width}" height="${s.camera.height}" hidden></canvas>
@@ -3151,7 +3145,6 @@
         <button id="aLensOpen">Test camera</button>
         <button id="aLensPrint" disabled>Print test photo</button>
         <button id="aLensSheet" class="full" disabled>Print every look to compare</button>
-        <button id="aLensWays" class="full" disabled>Find the way with no white lines</button>
       </div>
 
       <h3>Roasting</h3>
@@ -3233,8 +3226,8 @@
 
     on('aReprint', () => act(async () => {
       if (serial.chosen) {
-        await printBytes('/receipt.bin?code=' + encodeURIComponent(lastCode()));
-        reportPrinted(lastCode());
+        await printBytes('/receipt.bin?code=' + encodeURIComponent(s.lastCode));
+        reportPrinted(s.lastCode);
         return sent('Receipt');
       }
       return await call('/admin/reprint', new URLSearchParams());
@@ -3353,7 +3346,11 @@
     on('aCameraAt', e => saveCamera({ cameraAt: e.target.value }), 'change');
     on('aCameraTurn', e => saveCamera({ cameraTurn: e.target.value }), 'change');
     on('aCameraLook', e => saveCamera({ cameraLook: e.target.value }), 'change');
-    on('aCameraPrint', e => saveCamera({ cameraPrint: e.target.value }), 'change');
+    on('aCameraSize', e => {
+      // The picture taken is the old size.
+      admin.shot = null;
+      saveCamera({ cameraSize: e.target.value });
+    }, 'change');
     on('aCameraDevice', e => {
       localStorage.setItem('cameraId', e.target.value);
       lens.close();
@@ -3364,9 +3361,9 @@
     // same picture.
     let testShot = '';
     const showShot = () => {
-      testShot = admin.shot ? dots($('aLens'), admin.shot, s.camera.look, s.camera.print !== 'fine') : '';
+      testShot = admin.shot ? dots($('aLens'), admin.shot, s.camera.look) : '';
       $('aLens').hidden = !admin.shot;
-      $('aLensPrint').disabled = $('aLensSheet').disabled = $('aLensWays').disabled = !admin.shot;
+      $('aLensPrint').disabled = $('aLensSheet').disabled = !admin.shot;
       if (admin.shot) $('aLensOpen').textContent = 'Test camera again';
     };
     showShot();
@@ -3374,6 +3371,7 @@
       admin.shot = null;
       showShot();
       $('aLens').hidden = false;
+      say('Opening the camera...');
       try {
         await lens.open($('aLens'), s.camera, true);
       } catch (err) {
@@ -3404,13 +3402,12 @@
       return sent('Test photo');
     });
     on('aLensPrint', () => printPhotos([['photo', testShot], ['label', lookNames[s.camera.look]]]));
-    const spare = document.createElement('canvas');
-    spare.width = s.camera.width;
-    spare.height = s.camera.height;
-    on('aLensSheet', () => printPhotos(Object.entries(lookNames)
-      .flatMap(([look, label]) => [['photo', dots(spare, admin.shot, look, s.camera.print !== 'fine')], ['label', label]])));
-    on('aLensWays', () => printPhotos(Object.entries(printNames)
-      .flatMap(([how, label]) => [['photo', dots(spare, admin.shot, s.camera.look, how !== 'fine')], ['print', how], ['label', label]])));
+    on('aLensSheet', () => {
+      const spare = document.createElement('canvas');
+      spare.width = s.camera.width;
+      spare.height = s.camera.height;
+      printPhotos(Object.entries(lookNames).flatMap(([look, label]) => [['photo', dots(spare, admin.shot, look)], ['label', label]]));
+    });
 
     on('aRemote', e => save({ remoteUrl: e.target.value.trim() }), 'change');
     on('aToken', e => e.target.value.trim() && save({ token: e.target.value.trim() }), 'change');
@@ -3678,8 +3675,6 @@
     const el = $(id);
     if (el) el.addEventListener(ev || 'click', fn);
   }
-
-  function lastCode() { return roast ? roast.code : ''; }
 
   // A receipt printed over Web Serial never passes through the server, so the
   // page says so for the roast's record.

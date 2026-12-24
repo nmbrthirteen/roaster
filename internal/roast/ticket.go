@@ -191,7 +191,7 @@ func (r Roast) portrait(d *receipt.Doc, sc event.Scenario) {
 	if sc.Lang == "ka" {
 		stamp = "დადასტურებულია"
 	}
-	d.Add(receipt.Photo{Raster: *r.Photo, Stamp: stamp, Print: receipt.HowPhotosPrint()})
+	d.Add(receipt.Photo{Raster: *r.Photo, Stamp: stamp})
 }
 
 // masthead is the logo, the title and the stand, the same on every receipt.

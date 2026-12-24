@@ -7,6 +7,7 @@
 
 # Per-device settings and runtime state, written by the app itself
 roaster.json
+last-receipt.json
 *.log
 
 # Secrets. The roast generation reads these from the environment.
