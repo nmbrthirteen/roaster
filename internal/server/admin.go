@@ -198,6 +198,12 @@ func (s *Server) adminSettings(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
+	if v := r.FormValue("cameraPrint"); v != "" {
+		if err := s.st.setCameraPrint(v); err != nil {
+			http.Error(w, err.Error(), http.StatusBadRequest)
+			return
+		}
+	}
 	if v := r.FormValue("cameraTurn"); v != "" {
 		if err := s.st.setCameraTurn(v); err != nil {
 			http.Error(w, err.Error(), http.StatusBadRequest)

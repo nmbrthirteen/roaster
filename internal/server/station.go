@@ -136,6 +136,23 @@ func (s *station) setCameraAt(v string) error {
 	return config.Save(path, saved)
 }
 
+// setCameraPrint is how the photo goes to the printer.
+func (s *station) setCameraPrint(v string) error {
+	if v == "fine" {
+		v = ""
+	}
+	how := receipt.PhotoPrint(v)
+	if !how.Valid() {
+		return fmt.Errorf("the photo prints fine, big or loaded")
+	}
+	receipt.SetHowPhotosPrint(how)
+	s.mu.Lock()
+	s.cfg.CameraPrint, s.saved.CameraPrint = v, v
+	saved, path := s.saved, s.path
+	s.mu.Unlock()
+	return config.Save(path, saved)
+}
+
 // setCameraLook is how the photo is drawn for the paper.
 func (s *station) setCameraLook(v string) error {
 	if v != "original" && v != "soft" && v != "medium" && v != "strong" {

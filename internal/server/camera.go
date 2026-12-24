@@ -24,6 +24,7 @@ type cameraSettings struct {
 	At     string `json:"at"`
 	Turn   int    `json:"turn"`
 	Look   string `json:"look"`
+	Print  string `json:"print"`
 	Width  int    `json:"width"`
 	Height int    `json:"height"`
 }
@@ -35,7 +36,7 @@ func (s *Server) camera() cameraSettings {
 		at = "left"
 	}
 	w, h := receipt.PhotoSize()
-	return cameraSettings{On: cfg.Camera, At: at, Turn: cfg.CameraTurn, Look: cmp.Or(cfg.CameraLook, "medium"), Width: w, Height: h}
+	return cameraSettings{On: cfg.Camera, At: at, Turn: cfg.CameraTurn, Look: cmp.Or(cfg.CameraLook, "medium"), Print: cmp.Or(string(receipt.HowPhotosPrint()), "fine"), Width: w, Height: h}
 }
 
 // readPhoto takes the portrait's dots off a print request, nil when there is
@@ -65,7 +66,7 @@ func (s *Server) printPhotoTest(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "the photos did not arrive whole", http.StatusBadRequest)
 		return
 	}
-	photos, labels := r.PostForm["photo"], r.PostForm["label"]
+	photos, labels, prints := r.PostForm["photo"], r.PostForm["label"], r.PostForm["print"]
 	if len(photos) == 0 {
 		http.Error(w, "Take a test photo first.", http.StatusBadRequest)
 		return
@@ -85,9 +86,17 @@ func (s *Server) printPhotoTest(w http.ResponseWriter, r *http.Request) {
 		if i < len(labels) {
 			label = string([]rune(labels[i])[:min(40, len([]rune(labels[i])))])
 		}
+		how := receipt.HowPhotosPrint()
+		if i < len(prints) {
+			how = receipt.PhotoPrint(strings.TrimPrefix(prints[i], "fine"))
+			if !how.Valid() {
+				http.Error(w, "a photo prints fine, big or loaded", http.StatusBadRequest)
+				return
+			}
+		}
 		d.Add(
 			receipt.Feed{Lines: 1},
-			receipt.Photo{Raster: *photo, Stamp: "TEST"},
+			receipt.Photo{Raster: *photo, Stamp: "TEST", Print: how},
 			receipt.Text{Value: label, Style: receipt.Style{Align: receipt.AlignCenter}},
 		)
 	}
