@@ -14,6 +14,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/upgaming/roaster/internal/camera"
 	"github.com/upgaming/roaster/internal/event"
 	"github.com/upgaming/roaster/internal/netconf"
 	"github.com/upgaming/roaster/internal/printer"
@@ -59,6 +60,8 @@ type adminState struct {
 	Reprint       bool                `json:"canReprint"`
 	Platform      string              `json:"platform"`
 	Version       string              `json:"version"`
+	Camera        cameraSettings      `json:"camera"`
+	CanGoBack     bool                `json:"canGoBack"`
 }
 
 func snowSetting(v string) string {
@@ -95,6 +98,7 @@ func (s *Server) adminRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("/admin/shutdown", s.post(s.adminShutdown))
 	mux.HandleFunc("/admin/signout", s.post(s.adminSignOut))
 	mux.HandleFunc("/admin/update", s.guard(s.adminUpdate))
+	mux.HandleFunc("/admin/update/back", s.post(s.adminGoBack))
 	mux.HandleFunc("/admin/update/progress", s.guard(s.adminUpdateProgress))
 }
 
@@ -136,6 +140,8 @@ func (s *Server) adminState(w http.ResponseWriter, r *http.Request) {
 		Reprint:       last != nil,
 		Platform:      runtime.GOOS,
 		Version:       version.Version,
+		Camera:        s.camera(),
+		CanGoBack:     previousBuild(),
 	})
 }
 
@@ -160,6 +166,34 @@ func (s *Server) adminSettings(w http.ResponseWriter, r *http.Request) {
 	}
 	if v := r.FormValue("snow"); v != "" {
 		if err := s.st.setSnow(v); err != nil {
+			http.Error(w, err.Error(), http.StatusBadRequest)
+			return
+		}
+	}
+	if v := r.FormValue("camera"); v != "" {
+		if v != "on" && v != "off" {
+			http.Error(w, "camera is on or off", http.StatusBadRequest)
+			return
+		}
+		if v == "on" {
+			if err := camera.Allow(); err != nil {
+				http.Error(w, "Windows did not allow the camera: "+err.Error(), http.StatusInternalServerError)
+				return
+			}
+		}
+		if err := s.st.setCamera(v == "on"); err != nil {
+			http.Error(w, err.Error(), http.StatusInternalServerError)
+			return
+		}
+	}
+	if v := r.FormValue("cameraAt"); v != "" {
+		if err := s.st.setCameraAt(v); err != nil {
+			http.Error(w, err.Error(), http.StatusBadRequest)
+			return
+		}
+	}
+	if v := r.FormValue("cameraTurn"); v != "" {
+		if err := s.st.setCameraTurn(v); err != nil {
 			http.Error(w, err.Error(), http.StatusBadRequest)
 			return
 		}
@@ -271,6 +305,11 @@ func (s *Server) problemList() []string {
 		}
 		if len(ev.Scenarios) == 0 {
 			out = append(out, "This event has no questions yet. Add scenarios to its event file, or pick another event.")
+		}
+	}
+	if s.st.config().Camera {
+		if note := camera.Blocked(); note != "" {
+			out = append(out, note)
 		}
 	}
 	if note := networkNotes[s.network()]; note != "" {
@@ -519,4 +558,36 @@ func rebootSoon() {
 
 func touchQuit() error {
 	return os.WriteFile(state.Path(quitFile), []byte("quit\n"), 0o644)
+}
+
+func previousBuild() bool {
+	exe, err := os.Executable()
+	return err == nil && update.Previous(filepath.Dir(exe))
+}
+
+// adminGoBack puts back the build the last update replaced and reboots onto
+// it, for a release that runs but is not wanted at an event.
+func (s *Server) adminGoBack(w http.ResponseWriter, r *http.Request) {
+	if s.install.busy() {
+		http.Error(w, "An install is running. Wait for it to finish.", http.StatusConflict)
+		return
+	}
+	exe, err := os.Executable()
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
+	dir := filepath.Dir(exe)
+	if !update.Previous(dir) {
+		http.Error(w, "There is no previous version on this device.", http.StatusNotFound)
+		return
+	}
+	if err := update.Rollback(dir); err != nil {
+		log.Printf("go back: %v", err)
+		http.Error(w, "Could not go back: "+err.Error(), http.StatusInternalServerError)
+		return
+	}
+	log.Printf("went back from %s, rebooting", version.Version)
+	fmt.Fprint(w, "The previous version is back. Rebooting.")
+	go rebootSoon()
 }

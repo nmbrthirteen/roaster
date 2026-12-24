@@ -155,6 +155,10 @@ Install. A server-only change restarts the app in seconds; a change to
 If the new `roaster.exe` fails to start three times in a row, the launcher
 puts the previous build back by itself, no operator required.
 
+To undo an update that runs but is not wanted, press **Go back to the previous
+version** in the same section. It shows once the menu has installed an update,
+and the device reboots onto the build from before it. Settings stay as they are.
+
 The release workflow signs `SHA256SUMS` with an ed25519 key held in the
 `UPDATE_SIGNING_KEY` secret and publishes `SHA256SUMS.sig` beside it. The stand
 checks that signature before it downloads or swaps anything. Put the key's
@@ -204,6 +208,29 @@ restart the app, exit the kiosk, reboot, or shut down.
 
 Anything that would end the event asks twice and forgets after five seconds, so
 a stray touch cannot reboot the stand.
+
+### The camera
+
+A stand on the questions pack can put the visitor's photo on their receipt.
+It is off until **Camera** in the menu turns it on. After the last answer the
+visitor takes a photo or goes on without one.
+
+The photo goes on the paper only. The page holds it until the receipt prints or
+the visitor leaves, and sends it to the stand's own server with the print
+request. It is never saved, never sent to the roast service, and missing from
+the share page and from a reprint. Windows keeps a copy of a print job if
+**Keep printed documents** is on for the printer, so leave that off.
+
+The menu also sets:
+
+1. Where the camera is, so the arrow points visitors at it.
+2. The picture's rotation, for a device mounted on its side.
+3. Which camera to use, when the device has several.
+
+**Test camera** shows the live picture, takes a test photo and prints it. If the
+camera does not open for a visitor, they get their result without a photo and
+the menu's last error says why. A browser only allows the camera on `localhost`
+or over https.
 
 ## Events
 

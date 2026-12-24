@@ -100,6 +100,7 @@ func (h *host) run() error {
 	}
 	h.view.Resize()
 	h.tighten()
+	h.allowCamera()
 	h.view.Init(wayBack(h.s.url))
 
 	// Whichever is true right now, rather than a blank window for a second.

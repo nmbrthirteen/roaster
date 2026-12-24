@@ -2,7 +2,11 @@
 // document.
 package roast
 
-import "time"
+import (
+	"time"
+
+	"github.com/upgaming/roaster/internal/receipt"
+)
 
 type Metric struct {
 	Label string `json:"label"`
@@ -74,6 +78,10 @@ type Roast struct {
 	// a day still to come. Nil prints no calendar at all, which is different
 	// from an empty one.
 	Heat [][7]int `json:"heat,omitempty"`
+
+	// Photo is the visitor's portrait, there only while their receipt is being
+	// printed. It is never encoded, so it cannot reach the roast service.
+	Photo *receipt.Raster `json:"-"`
 
 	Hiring string `json:"hiring"` // stub line, filled from open vacancies
 

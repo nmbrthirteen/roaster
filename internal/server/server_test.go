@@ -129,7 +129,7 @@ func TestTheCodeGuardsEverythingThatChangesTheDevice(t *testing.T) {
 
 	guarded := []string{
 		"/admin/check", "/admin/state", "/admin/settings", "/admin/reprint", "/admin/reboot",
-		"/printer", "/print", "/print/test", "/event", "/events",
+		"/printer", "/print", "/print/test", "/print/photo", "/event", "/events", "/admin/update/back",
 	}
 	for _, path := range guarded {
 		w := httptest.NewRecorder()

@@ -30,6 +30,7 @@ func (s *Server) designerRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("/printer", s.post(s.choosePrinter))
 	mux.HandleFunc("/print", s.post(s.printSample))
 	mux.HandleFunc("/print/test", s.post(s.printTest))
+	mux.HandleFunc("/print/photo", s.post(s.printPhotoTest))
 	mux.HandleFunc("/event", s.post(s.chooseEvent))
 	mux.HandleFunc("/events", s.post(s.createEvent))
 }

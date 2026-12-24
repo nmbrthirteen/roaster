@@ -67,7 +67,10 @@ $kioskUserValues = @(
   # up over it.
   @('Software\Microsoft\TabletTip\1.7', 'EnableDesktopModeAutoInvoke', 0),
   @('Software\Microsoft\Windows\CurrentVersion\CapabilityAccessManager\ConsentStore\location', 'Value', 'Allow', 'REG_SZ'),
-  @('Software\Microsoft\Windows\CurrentVersion\CapabilityAccessManager\ConsentStore\location\NonPackaged', 'Value', 'Allow', 'REG_SZ')
+  @('Software\Microsoft\Windows\CurrentVersion\CapabilityAccessManager\ConsentStore\location\NonPackaged', 'Value', 'Allow', 'REG_SZ'),
+  # The photo step, when the hidden menu turns it on.
+  @('Software\Microsoft\Windows\CurrentVersion\CapabilityAccessManager\ConsentStore\webcam', 'Value', 'Allow', 'REG_SZ'),
+  @('Software\Microsoft\Windows\CurrentVersion\CapabilityAccessManager\ConsentStore\webcam\NonPackaged', 'Value', 'Allow', 'REG_SZ')
 )
 
 # The account Windows makes is named kioskUser plus a number, so it is found by
@@ -107,6 +110,15 @@ function Set-KioskUserValues {
       reg unload 'HKU\RoasterKiosk' | Out-Null
     }
   }
+}
+
+# The device's own camera switch, which sits above the account's.
+function Enable-Camera {
+  $consent = 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\CapabilityAccessManager\ConsentStore\webcam'
+  if (-not (Test-Path $consent)) { New-Item -Path $consent -Force | Out-Null }
+  New-ItemProperty -Path $consent -Name 'Value' -Value 'Allow' -PropertyType String -Force | Out-Null
+  $privacy = 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\AppPrivacy'
+  if (Test-Path $privacy) { Remove-ItemProperty -Path $privacy -Name 'LetAppsAccessCamera' -ErrorAction SilentlyContinue }
 }
 
 # The kiosk account otherwise cannot write to Program Files. Modify for that
@@ -407,6 +419,7 @@ foreach ($step in @(
     @{ What = 'keep the screen on at full brightness'; Run = { Set-StandPower } },
     @{ What = 'let the kiosk account update the stand'; Run = { Grant-KioskInstall } },
     @{ What = 'set the kiosk account up'; Run = { Set-KioskUserValues } },
+    @{ What = 'let the stand use the camera'; Run = { Enable-Camera } },
     @{ What = 'turn location on for Wi-Fi scanning'; Run = { Enable-Location; Enable-UserLocation | Out-Null } })) {
   try {
     & $step.Run

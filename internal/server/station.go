@@ -5,6 +5,7 @@ import (
 	"net"
 	"net/url"
 	"regexp"
+	"strconv"
 	"sync"
 
 	"github.com/upgaming/roaster/internal/config"
@@ -110,6 +111,40 @@ func (s *station) setSnow(v string) error {
 	}
 	s.mu.Lock()
 	s.cfg.Snow, s.saved.Snow = v, v
+	saved, path := s.saved, s.path
+	s.mu.Unlock()
+	return config.Save(path, saved)
+}
+
+func (s *station) setCamera(on bool) error {
+	s.mu.Lock()
+	s.cfg.Camera, s.saved.Camera = on, on
+	saved, path := s.saved, s.path
+	s.mu.Unlock()
+	return config.Save(path, saved)
+}
+
+// setCameraAt is where the lens sits, so the page can point at it.
+func (s *station) setCameraAt(v string) error {
+	if v != "left" && v != "right" && v != "top" {
+		return fmt.Errorf("the camera is at the left, right or top")
+	}
+	s.mu.Lock()
+	s.cfg.CameraAt, s.saved.CameraAt = v, v
+	saved, path := s.saved, s.path
+	s.mu.Unlock()
+	return config.Save(path, saved)
+}
+
+// setCameraTurn straightens the picture on a stand whose device is mounted on
+// its side.
+func (s *station) setCameraTurn(v string) error {
+	n, err := strconv.Atoi(v)
+	if err != nil || (n != 0 && n != 90 && n != 180 && n != 270) {
+		return fmt.Errorf("the picture turns by 0, 90, 180 or 270 degrees")
+	}
+	s.mu.Lock()
+	s.cfg.CameraTurn, s.saved.CameraTurn = n, n
 	saved, path := s.saved, s.path
 	s.mu.Unlock()
 	return config.Save(path, saved)

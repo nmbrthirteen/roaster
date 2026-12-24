@@ -657,6 +657,47 @@
     #result:has(.score[hidden]) .countdown { font-size: calc(30 * var(--u)); }
   }
 
+  /* The photo step, between the last answer and the wait. */
+  #photo .mark-small { margin-bottom: calc(28 * var(--u)); }
+  .photo-frame { position: relative; width: calc(430 * var(--u)); padding: calc(14 * var(--u)); margin: calc(36 * var(--u)) auto 0; }
+  .photo-frame canvas { display: block; width: 100%; background: var(--elevated); }
+  .photo-frame i { position: absolute; width: calc(54 * var(--u)); height: calc(54 * var(--u)); border: calc(5 * var(--u)) solid var(--primary); }
+  .photo-frame i:nth-of-type(1) { top: 0; left: 0; border-right: 0; border-bottom: 0; }
+  .photo-frame i:nth-of-type(2) { top: 0; right: 0; border-left: 0; border-bottom: 0; }
+  .photo-frame i:nth-of-type(3) { bottom: 0; left: 0; border-right: 0; border-top: 0; }
+  .photo-frame i:nth-of-type(4) { bottom: 0; right: 0; border-left: 0; border-top: 0; }
+  .photo-flash { position: absolute; inset: 0; background: #fff; opacity: 0; pointer-events: none; }
+  .photo-flash.on { animation: photo-flash .45s ease-out; }
+  @keyframes photo-flash { from { opacity: 1; } to { opacity: 0; } }
+  /* An arrow at the lens. The count runs beside it, so eyes are on the lens
+     when it shoots rather than on the picture. */
+  .photo-lens { position: fixed; left: calc(14 * var(--u)); top: 47%; width: calc(132 * var(--u)); color: var(--primary); text-align: center; }
+  .photo-lens svg {
+    position: absolute; left: 0; top: calc(-36 * var(--u)); width: calc(120 * var(--u)); fill: none; stroke: currentColor;
+    stroke-width: 9; stroke-linecap: round; stroke-linejoin: round; animation: photo-point 1s var(--ease) infinite alternate;
+  }
+  .photo-lens span { position: absolute; left: 0; top: calc(54 * var(--u)); width: 100%; font: 600 calc(34 * var(--u))/1.2 var(--sora); }
+  .photo-lens .photo-count { font: 700 calc(170 * var(--u))/1 var(--mono); font-variant-numeric: tabular-nums; }
+  .photo-lens[hidden], .photo-lens [hidden] { display: none; }
+  /* The turn is a variable because older WebView2 has no rotate property. */
+  .photo-lens svg { transform: rotate(var(--turn, 0deg)); }
+  @keyframes photo-point { from { transform: rotate(var(--turn, 0deg)) translateX(calc(22 * var(--u))); } }
+  [data-lens="right"] .photo-lens { left: auto; right: calc(14 * var(--u)); }
+  [data-lens="right"] .photo-lens svg { left: auto; right: 0; --turn: 180deg; }
+  [data-lens="top"] .photo-lens { left: calc(50% + 140 * var(--u)); top: calc(66 * var(--u)); width: calc(330 * var(--u)); }
+  [data-lens="top"] .photo-lens svg { --turn: 90deg; }
+  [data-lens="top"] .photo-lens span { left: calc(130 * var(--u)); top: calc(-24 * var(--u)); width: auto; white-space: nowrap; }
+  [data-lens="top"] .photo-lens .photo-count { top: calc(-60 * var(--u)); font-size: calc(120 * var(--u)); }
+  @media (prefers-reduced-motion: reduce) { .photo-lens svg, .photo-flash.on { animation: none; } }
+  .photo-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: calc(18 * var(--u)); margin-top: calc(34 * var(--u)); min-height: calc(76 * var(--u)); }
+  @media (orientation: portrait) {
+    #photo { align-self: start; padding-top: calc(110 * var(--u)); }
+    .photo-frame { width: calc(720 * var(--u)); }
+    .photo-actions { flex-direction: column; }
+    .photo-actions .act { width: 100%; min-height: calc(130 * var(--u)); font-size: calc(42 * var(--u)); }
+    #photo .entry-note { font-size: calc(28 * var(--u)); }
+  }
+
   .countdown { font-family: var(--mono); font-size: calc(26 * var(--u)); color: var(--muted); margin: calc(24 * var(--u)) 0 0; font-variant-numeric: tabular-nums; }
   .note { font-family: var(--mono); font-size: calc(22 * var(--u)); color: var(--subtle); margin: calc(20 * var(--u)) 0 0; min-height: 1.3em; }
 
@@ -701,6 +742,10 @@
   .admin select:focus, .admin input:focus { outline: none; border-color: var(--primary); }
   #aScenario { margin-top: 8px; }
 
+  .lens-view { display: block; width: min(100%, 300px); margin: 12px auto 0; background: var(--elevated); border: 1px solid var(--border); }
+  .lens-view[hidden] { display: none; }
+  .panel h3 + select + select, #aCameraTurn, #aCameraDevice { margin-top: 8px; }
+  #aCameraDevice[hidden] { display: none; }
   .acts { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin-top: 12px; }
   .acts button, .admin .full {
     font-family: var(--mono); font-size: 18px; font-weight: 600; font-style: normal;
@@ -833,6 +878,27 @@
   </div>
 </section>
 
+<section class="screen" id="photo" data-lens="{{.Camera.At}}">
+  <svg class="mark mark-small"><use href="#logo"/></svg>
+  <h2 class="ask-q" id="photoTitle" role="status" aria-live="polite"></h2>
+  <p class="lede" id="photoLede"></p>
+  <div class="photo-frame">
+    <canvas id="photoView" width="{{.Camera.Width}}" height="{{.Camera.Height}}" style="aspect-ratio: {{.Camera.Width}} / {{.Camera.Height}}"></canvas>
+    <i></i><i></i><i></i><i></i>
+    <span class="photo-flash" id="photoFlash"></span>
+  </div>
+  <div class="photo-lens" id="photoLens">
+    <svg viewBox="0 0 100 60" aria-hidden="true"><path d="M96 30H8M32 6 8 30l24 24"/></svg>
+    <span id="photoLook"></span>
+    <span class="photo-count" id="photoCount" hidden></span>
+  </div>
+  <p class="entry-note" id="photoNote"></p>
+  <div class="photo-actions">
+    <button class="act primary" id="photoGo" type="button" data-snow-catch></button>
+    <button class="act ghost" id="photoSkip" type="button" data-snow-catch></button>
+  </div>
+</section>
+
 <section class="screen" id="wait">
   <div class="wait-formulas" id="waitFormulas" aria-hidden="true"></div>
   <div class="wait-mark" aria-hidden="true">
@@ -906,15 +972,15 @@
   </div>
 </div>
 
-<script type="application/json" id="boot">{"pack": {{.Pack}}, "shareBase": {{.Receipt.ShareBase}}, "timeZone": {{.TimeZone}}, "asked": {{.Asked}}}</script>
+<script type="application/json" id="boot">{"pack": {{.Pack}}, "shareBase": {{.Receipt.ShareBase}}, "timeZone": {{.TimeZone}}, "camera": {{.Camera}}, "asked": {{.Asked}}}</script>
 <script>
 (() => {
   const $ = id => document.getElementById(id);
-  const screens = ['entry', 'pick', 'ask', 'wait', 'audit', 'result'];
+  const screens = ['entry', 'pick', 'ask', 'photo', 'wait', 'audit', 'result'];
 
   // Set in the hidden menu. Brings the handle rules and the loader's words,
   // and on the questions pack the scenario to ask.
-  const { pack, shareBase, timeZone, asked } = JSON.parse($('boot').textContent);
+  const { pack, shareBase, timeZone, camera, asked } = JSON.parse($('boot').textContent);
 
   // What the stand itself says around a scenario, in the scenario's language.
   // A roast is always in English.
@@ -934,6 +1000,18 @@
       printFailed: 'The receipt did not print. Scan the code to keep your result, or ask someone at the stand.',
       again: 'Start over',
       done: 'Done',
+      photoTitle: 'Your certificate needs a photo',
+      photoLede: 'Stand in the frame.',
+      photoLook: 'Look<br>here',
+      photoNote: 'It prints on your receipt only. We do not keep it.',
+      photoGo: 'Take my photo',
+      photoSkip: 'No photo',
+      photoPose: 'Look normal',
+      photoPoseLede: { left: 'Look at the camera on the left.', right: 'Look at the camera on the right.', top: 'Look up at the camera.' },
+      photoTaken: 'Just as we thought',
+      photoTakenLede: 'The doctor needs nothing else.',
+      photoKeep: 'Continue',
+      photoAgain: 'Take it again',
       countdown: clock => `Back to the start in ${clock}`,
     },
     ka: {
@@ -951,6 +1029,18 @@
       printFailed: 'ქვითარი ვერ დაიბეჭდა. დაასკანერე კოდი შედეგის შესანახად ან მიმართე სტენდის თანამშრომელს.',
       again: 'თავიდან დაწყება',
       done: 'მზადაა',
+      photoTitle: 'ცნობას ფოტო სჭირდება',
+      photoLede: 'ჩადექი ჩარჩოში.',
+      photoLook: 'აქ<br>იყურე',
+      photoNote: 'ფოტო მხოლოდ ქვითარზე დაიბეჭდება. ჩვენ არ ვინახავთ.',
+      photoGo: 'გადამიღე',
+      photoSkip: 'ფოტოს გარეშე',
+      photoPose: 'გამოიყურე ნორმალურად',
+      photoPoseLede: { left: 'შეხედე კამერას მარცხნივ.', right: 'შეხედე კამერას მარჯვნივ.', top: 'შეხედე კამერას ზემოთ.' },
+      photoTaken: 'ზუსტად ასე გვეგონა',
+      photoTakenLede: 'ექიმს მეტი არაფერი სჭირდება.',
+      photoKeep: 'გაგრძელება',
+      photoAgain: 'თავიდან გადაღება',
       countdown: clock => `საწყის ეკრანზე დაბრუნება ${clock}`,
     },
   };
@@ -1189,6 +1279,7 @@
     if (stream) { stream.close(); stream = null; }
     feed.stop();
     if (quiz) quiz.stop();
+    photo.drop();
     $('handle').value = '';
     delete $('handle').dataset.linked;
     $('go').disabled = $('kbGo').disabled = true;
@@ -1888,7 +1979,7 @@
           this.at++;
           this.swap('next');
         } else {
-          this.send();
+          photo.ask(() => this.send());
         }
       }, 260);
     },
@@ -2020,6 +2111,216 @@
     $('askBack').addEventListener('click', () => quiz.back());
   }
 
+  // The camera, for the photo step and for the hidden menu's test. A stream
+  // only runs while one of them is on screen.
+  const lens = {
+    stream: null, video: null, frame: 0, run: 0,
+
+    async open(canvas, set, mirror) {
+      this.close();
+      const run = this.run;
+      if (!navigator.mediaDevices) throw new Error('This page may not use a camera. Open it on the stand itself or over https.');
+      const id = localStorage.getItem('cameraId');
+      const size = { width: { ideal: 1280 }, height: { ideal: 720 } };
+      const ask = video => navigator.mediaDevices.getUserMedia({ video, audio: false });
+      // A camera picked in the menu may since have been unplugged.
+      const asking = (id ? ask({ ...size, deviceId: { exact: id } }).catch(() => ask(size)) : ask(size)).then(stream => {
+        if (run !== this.run) {
+          stream.getTracks().forEach(track => track.stop());
+          throw new Error('The camera was closed.');
+        }
+        return stream;
+      });
+      let timer;
+      const late = new Promise((_, reject) => {
+        timer = setTimeout(() => reject(new Error('The camera did not answer.')), 8000);
+      });
+      try {
+        this.stream = await Promise.race([asking, late]);
+        const video = this.video = document.createElement('video');
+        video.muted = video.playsInline = true;
+        video.srcObject = this.stream;
+        await Promise.race([video.play(), late]);
+      } catch (err) {
+        asking.catch(() => {});
+        if (run === this.run) this.close();
+        throw err;
+      } finally { clearTimeout(timer); late.catch(() => {}); }
+      const loop = () => {
+        if (run !== this.run) return;
+        this.draw(canvas, set, mirror);
+        this.frame = requestAnimationFrame(loop);
+      };
+      loop();
+    },
+
+    ready() { return !!(this.video && this.video.videoWidth); },
+
+    // Fills the canvas with the middle of the picture, turned upright. On
+    // screen it is a mirror; on paper it is not, so writing reads.
+    draw(canvas, set, mirror) {
+      if (!this.ready()) return;
+      const v = this.video, g = canvas.getContext('2d', { willReadFrequently: true });
+      const onSide = set.turn % 180 !== 0;
+      const w = onSide ? v.videoHeight : v.videoWidth, h = onSide ? v.videoWidth : v.videoHeight;
+      const k = Math.max(canvas.width / w, canvas.height / h);
+      g.setTransform(1, 0, 0, 1, canvas.width / 2, canvas.height / 2);
+      g.scale(mirror ? -k : k, k);
+      g.rotate(set.turn * Math.PI / 180);
+      g.filter = 'grayscale(1)';
+      g.drawImage(v, -v.videoWidth / 2, -v.videoHeight / 2);
+      g.filter = 'none';
+      g.setTransform(1, 0, 0, 1, 0, 0);
+    },
+
+    // Takes the picture, closes the camera and returns the dots.
+    shoot(canvas, set) {
+      this.draw(canvas, set, false);
+      this.close();
+      return dots(canvas);
+    },
+
+    close() {
+      this.run++;
+      cancelAnimationFrame(this.frame);
+      if (this.stream) this.stream.getTracks().forEach(track => track.stop());
+      if (this.video) this.video.srcObject = null;
+      this.stream = this.video = null;
+    },
+  };
+
+  // Turns the canvas into what the printer lays down, one bit a dot, and
+  // leaves it showing exactly that. The contrast is stretched and the middle
+  // greys lifted, because thermal paper prints dark, then each dot's rounding
+  // error is spread over its neighbours (Atkinson).
+  function dots(canvas) {
+    const w = canvas.width, h = canvas.height, g = canvas.getContext('2d', { willReadFrequently: true });
+    const image = g.getImageData(0, 0, w, h), px = image.data;
+    const grey = new Float32Array(w * h);
+    for (let i = 0; i < grey.length; i++) grey[i] = .299 * px[i * 4] + .587 * px[i * 4 + 1] + .114 * px[i * 4 + 2];
+    const sorted = Float32Array.from(grey).sort();
+    const low = sorted[Math.floor(sorted.length * .02)];
+    const high = Math.max(low + 1, sorted[Math.floor(sorted.length * .98)]);
+    for (let i = 0; i < grey.length; i++) grey[i] = 255 * Math.pow(Math.min(1, Math.max(0, (grey[i] - low) / (high - low))), .8);
+    const row = w / 8, out = new Uint8Array(row * h);
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        const i = y * w + x, ink = grey[i] < 128;
+        const error = (grey[i] - (ink ? 0 : 255)) / 8;
+        if (ink) out[y * row + (x >> 3)] |= 0x80 >> (x & 7);
+        for (const [dx, dy] of [[1, 0], [2, 0], [-1, 1], [0, 1], [1, 1], [0, 2]]) {
+          if (x + dx >= 0 && x + dx < w && y + dy < h) grey[i + dy * w + dx] += error;
+        }
+        px[i * 4] = px[i * 4 + 1] = px[i * 4 + 2] = ink ? 0 : 255;
+      }
+    }
+    g.putImageData(image, 0, 0);
+    let packed = '';
+    for (const byte of out) packed += String.fromCharCode(byte);
+    return btoa(packed);
+  }
+
+  // The visitor's photo, between the last answer and the wait. It lives in
+  // this object until the receipt is out or the visitor leaves, and goes
+  // nowhere but the print request to the stand's own server.
+  const photo = {
+    taken: '', next: null, state: '', timers: [],
+
+    ask(next) {
+      this.drop();
+      if (!camera.on) return next();
+      this.next = next;
+      this.pose();
+      show('photo');
+    },
+
+    say(title, lede, note, go, skip) {
+      $('photoTitle').textContent = title;
+      $('photoLede').textContent = lede;
+      $('photoNote').textContent = note;
+      for (const [id, text] of [['photoGo', go], ['photoSkip', skip]]) {
+        $(id).textContent = text;
+        $(id).hidden = !text;
+      }
+    },
+
+    pose() {
+      this.state = 'pose';
+      this.say(t.photoTitle, t.photoLede, t.photoNote, t.photoGo, t.photoSkip);
+      $('photoLook').innerHTML = t.photoLook;
+      $('photoLens').hidden = $('photoLook').hidden = false;
+      $('photoCount').hidden = true;
+      $('photoGo').disabled = true;
+      const view = $('photoView');
+      view.getContext('2d').clearRect(0, 0, view.width, view.height);
+      lens.open(view, camera, true).then(() => {
+        $('photoGo').disabled = false;
+      }, err => {
+        // No camera is the stand's problem. The visitor carries on to the
+        // result, and the hidden menu says what happened.
+        if (this.state !== 'pose') return;
+        fetch('/camera/failed', {
+          method: 'POST',
+          body: new URLSearchParams({ reason: String((err && err.message) || err).slice(0, 200) }),
+        }).catch(() => {});
+        this.leave();
+      });
+    },
+
+    // Counts from three and shoots on two, before the smile sets.
+    count() {
+      if (!lens.ready()) return;
+      this.state = 'count';
+      this.say(t.photoPose, t.photoPoseLede[camera.at], '', '', '');
+      $('photoLook').hidden = true;
+      $('photoCount').hidden = false;
+      $('photoCount').textContent = '3';
+      this.timers = [
+        setTimeout(() => { $('photoCount').textContent = '2'; }, 1000),
+        setTimeout(() => this.shoot(), 1250),
+      ];
+    },
+
+    shoot() {
+      this.taken = lens.shoot($('photoView'), camera);
+      this.state = 'taken';
+      this.say(t.photoTaken, t.photoTakenLede, t.photoNote, t.photoKeep, t.photoAgain);
+      $('photoLens').hidden = true;
+      const flash = $('photoFlash');
+      flash.classList.remove('on');
+      void flash.offsetWidth;
+      flash.classList.add('on');
+      resetIdleTimer();
+    },
+
+    leave() {
+      const next = this.next;
+      this.stop();
+      if (next) next();
+    },
+
+    stop() {
+      this.timers.forEach(clearTimeout);
+      this.timers = [];
+      this.state = '';
+      this.next = null;
+      lens.close();
+    },
+
+    // Forgets the photo, the copy left on the canvas too.
+    drop() {
+      this.stop();
+      this.taken = '';
+      const view = $('photoView');
+      view.getContext('2d').clearRect(0, 0, view.width, view.height);
+    },
+  };
+  $('photoGo').addEventListener('click', () => photo.state === 'pose' ? photo.count() : photo.leave());
+  $('photoSkip').addEventListener('click', () => {
+    if (photo.state === 'taken') { photo.taken = ''; photo.pose(); }
+    else photo.leave();
+  });
+
   // Web Serial is what lets the kiosk be a hosted URL with nothing installed.
   // The Windows app has it too, and an open port takes over from the printer
   // picked in the menu. Picking a server printer closes it and remembers that,
@@ -2080,6 +2381,8 @@
   }
   serial.restore().catch(() => {});
 
+  const receiptForm = () => new URLSearchParams(photo.taken ? { code: roast.code, photo: photo.taken } : { code: roast.code });
+
   $('print').addEventListener('click', async e => {
     // Held at its width, so the spinner and the shorter words do not make it jump.
     e.target.style.minWidth = e.target.offsetWidth + 'px';
@@ -2089,7 +2392,8 @@
     e.target.textContent = t.printing;
     try {
       if (serial.port) {
-        const res = await fetch('/receipt.bin?code=' + roast.code + location.search.replace('?', '&'));
+        const res = await fetch('/receipt.bin' + location.search, { method: 'POST', body: receiptForm() });
+        if (!res.ok) throw new Error(await res.text());
         await serial.write(new Uint8Array(await res.arrayBuffer()));
         reportPrinted(roast.code);
       } else {
@@ -2101,7 +2405,7 @@
         try {
           const res = await fetch('/receipt/print', {
             method: 'POST',
-            body: new URLSearchParams({ code: roast.code }),
+            body: receiptForm(),
             signal: giveUp.signal,
           });
           if (!res.ok) throw new Error(await res.text());
@@ -2109,6 +2413,7 @@
           clearTimeout(timer);
         }
       }
+      photo.drop();
       e.target.dataset.state = 'done';
       e.target.removeAttribute('aria-busy');
       e.target.textContent = t.printed;
@@ -2171,6 +2476,7 @@
     if (Date.now() < admin.lockedUntil) {
       return;
     }
+    if (current === 'photo') reset();
     admin.pin = '';
     admin.el.hidden = false;
     clearTimeout(idleTimer);
@@ -2178,6 +2484,7 @@
   }
 
   function closeAdmin() {
+    lens.close();
     if (admin.stale) return location.reload();
     admin.el.hidden = true;
     admin.code = '';
@@ -2273,6 +2580,7 @@
   }
 
   function renderMenu(s) {
+    lens.close();
     admin.title.textContent = 'Terminal ' + s.terminal;
     admin.hint.textContent = s.event;
 
@@ -2355,6 +2663,26 @@
           .map(([v, label]) => `<option value="${v}"${v === s.snow ? ' selected' : ''}>${label}</option>`).join('')}
       </select>
 
+      <h3>Camera</h3>
+      <select id="aCamera" aria-label="Photo on the receipt">
+        ${[['off', 'No photo on the receipt'], ['on', 'Photo on the receipt, after the questions']]
+          .map(([v, label]) => `<option value="${v}"${(v === 'on') === s.camera.on ? ' selected' : ''}>${label}</option>`).join('')}
+      </select>
+      <select id="aCameraAt" aria-label="Where the camera is">
+        ${[['left', 'Camera at the left of the screen'], ['right', 'Camera at the right of the screen'], ['top', 'Camera above the screen']]
+          .map(([v, label]) => `<option value="${v}"${v === s.camera.at ? ' selected' : ''}>${label}</option>`).join('')}
+      </select>
+      <select id="aCameraTurn" aria-label="Picture rotation">
+        ${[[0, 'Picture as the camera sends it'], [90, 'Picture turned right'], [180, 'Picture upside down'], [270, 'Picture turned left']]
+          .map(([n, label]) => `<option value="${n}"${n === s.camera.turn ? ' selected' : ''}>${label}</option>`).join('')}
+      </select>
+      <select id="aCameraDevice" aria-label="Which camera" hidden></select>
+      <canvas class="lens-view" id="aLens" width="${s.camera.width}" height="${s.camera.height}" hidden></canvas>
+      <div class="acts">
+        <button id="aLensOpen">Test camera</button>
+        <button id="aLensPrint" disabled>Print test photo</button>
+      </div>
+
       <h3>Roasting</h3>
       <select id="aPack">
         ${(s.packs || []).map(p => `<option value="${esc(p.key)}"${p.key === s.pack ? ' selected' : ''}>${esc(p.name)}</option>`).join('')}
@@ -2387,7 +2715,8 @@
       <input id="aPin" type="password" inputmode="numeric" maxlength="8" autocomplete="off" placeholder="New code, 4 to 8 digits">
 
       <h3>Software</h3>
-      <div class="acts"><button id="aUpdate" class="full">Check for updates</button></div>
+      <div class="acts"><button id="aUpdate" class="full">Check for updates</button>
+        ${s.canGoBack ? '<button id="aGoBack" class="danger full">Go back to the previous version</button>' : ''}</div>
       <div class="upd" id="aUpd" hidden>
         <p id="aUpdText" role="status" aria-live="polite"></p>
         <div class="upd-bar"><i id="aUpdBar"></i></div>
@@ -2534,8 +2863,63 @@
     });
     on('aSource', e => save({ provider: e.target.value }), 'change');
     on('aModelProvider', e => save({ modelProvider: e.target.value }), 'change');
-    on('aColumns', e => save({ columns: e.target.value }, () => say('Saved. Print a test slip to check the edges.')), 'change');
+    on('aColumns', e => save({ columns: e.target.value }, () => { admin.stale = true; say('Saved. Print a test slip to check the edges.'); }), 'change');
     on('aText', e => save({ text: e.target.value }, () => say('Saved. Print a test slip to check the letters.')), 'change');
+
+    // The photo step is laid out when the page loads, so it reloads when the
+    // menu closes. A test that was running starts again with the new setting.
+    const saveCamera = async fields => {
+      const testing = !!lens.stream;
+      await save(fields, () => { admin.stale = true; });
+      if (testing) $('aLensOpen').click();
+    };
+    on('aCamera', e => saveCamera({ camera: e.target.value }), 'change');
+    on('aCameraAt', e => saveCamera({ cameraAt: e.target.value }), 'change');
+    on('aCameraTurn', e => saveCamera({ cameraTurn: e.target.value }), 'change');
+    on('aCameraDevice', e => {
+      localStorage.setItem('cameraId', e.target.value);
+      lens.close();
+      openLens();
+    }, 'change');
+
+    let testShot = '';
+    const openLens = () => act(async () => {
+      testShot = '';
+      $('aLensPrint').disabled = true;
+      $('aLens').hidden = false;
+      try {
+        await lens.open($('aLens'), s.camera, true);
+      } catch (err) {
+        $('aLens').hidden = true;
+        throw new Error('The camera did not open: ' + cameraTrouble(err));
+      }
+      $('aLensOpen').textContent = 'Take test photo';
+      const list = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'videoinput');
+      const using = lens.stream && lens.stream.getVideoTracks()[0].getSettings().deviceId;
+      $('aCameraDevice').hidden = list.length < 2;
+      $('aCameraDevice').innerHTML = list
+        .map((d, i) => `<option value="${esc(d.deviceId)}"${d.deviceId === using ? ' selected' : ''}>${esc(d.label || 'Camera ' + (i + 1))}</option>`).join('');
+      return 'The camera works. If the picture lies on its side, turn it above.';
+    });
+    on('aLensOpen', () => {
+      if (!lens.ready()) return openLens();
+      testShot = lens.shoot($('aLens'), s.camera);
+      $('aLensOpen').textContent = 'Test camera again';
+      $('aLensPrint').disabled = false;
+      say('This is how it prints.');
+    });
+    on('aLensPrint', () => act(async () => {
+      if (!serial.port) return await call('/print/photo', new URLSearchParams({ photo: testShot }));
+      const res = await fetch('/print/photo', {
+        method: 'POST',
+        headers: { 'X-Admin-Pin': admin.code },
+        body: new URLSearchParams({ photo: testShot, via: 'browser' }),
+      });
+      if (!res.ok) throw new Error(await res.text());
+      await serial.write(new Uint8Array(await res.arrayBuffer()));
+      return 'Test photo sent from this browser.';
+    }));
+
     on('aRemote', e => save({ remoteUrl: e.target.value.trim() }), 'change');
     on('aToken', e => e.target.value.trim() && save({ token: e.target.value.trim() }), 'change');
     on('aCheck', () => act(async () => { say('Checking...'); return await call('/admin/service'); }));
@@ -2589,6 +2973,11 @@
       setTimeout(() => location.reload(), 4000);
       return msg;
     }));
+
+    confirmed('aGoBack', [
+      'Put back the version from before the last update?',
+      'The device reboots, down for about a minute. Confirm.',
+    ], () => call('/admin/update/back', new URLSearchParams()));
 
     confirmed('aQuit', [
       'Exit the kiosk and leave the stand unattended?',
@@ -2725,6 +3114,14 @@
       say(err.message || String(err), true);
     }
   }
+
+  // The browser's names for a camera that will not open, in words an operator
+  // can act on.
+  const cameraTrouble = err => ({
+    NotAllowedError: 'Windows or the browser refused it. Turn the photo on above, then restart the app.',
+    NotFoundError: 'no camera is connected.',
+    NotReadableError: 'another program is using it, or its shutter switch is off.',
+  }[err && err.name] || (err && err.message) || String(err));
 
   const megabytes = n => (n / 1048576).toFixed(1);
   const installSteps = {
