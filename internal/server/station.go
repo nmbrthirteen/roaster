@@ -136,6 +136,18 @@ func (s *station) setCameraAt(v string) error {
 	return config.Save(path, saved)
 }
 
+// setCameraLook is how the photo is drawn for the paper.
+func (s *station) setCameraLook(v string) error {
+	if v != "original" && v != "soft" && v != "medium" && v != "strong" {
+		return fmt.Errorf("the photo look is original, soft, medium or strong")
+	}
+	s.mu.Lock()
+	s.cfg.CameraLook, s.saved.CameraLook = v, v
+	saved, path := s.saved, s.path
+	s.mu.Unlock()
+	return config.Save(path, saved)
+}
+
 // setCameraTurn straightens the picture on a stand whose device is mounted on
 // its side.
 func (s *station) setCameraTurn(v string) error {

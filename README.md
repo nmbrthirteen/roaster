@@ -71,6 +71,21 @@ Pick a printer in the designer. Six transports:
 | `lp:Receipt` | A CUPS queue on macOS or Linux. |
 | `file:receipt.bin` | Writes the raw ESC/POS job to a file, replacing it each time. For inspecting a job without a printer. |
 
+A receipt counts as printed only when the printer has finished with it, as far
+as the transport can tell:
+
+- `win:` follows the job through the queue. One that is not printing is cancelled
+  and reported, so it cannot come out later for another visitor.
+- `tcp:` asks about paper and the cover first, tries the connection for a few
+  seconds, and waits for the printer to confirm. A printer that never answers
+  status questions is sent the job unconfirmed.
+- `lp:` and `usb:` only report that the bytes were taken.
+
+A visitor whose receipt failed can try as often as they like, and it prints by
+itself once the printer reports it is well again. After a print that seemed to
+work, one more is offered. The start screen shows a notice for staff while the
+printer reports a problem, and `/health` carries it as `printerProblem`.
+
 `browser` is the one that makes a hosted deployment work: a page in Chrome or
 Edge, served over HTTPS or from localhost, driving the printer itself.
 
@@ -227,6 +242,12 @@ The menu also sets:
 2. The picture's rotation, for a device mounted on its side.
 3. Which camera to use, when the device has several.
 
+**Photo look** chooses how the photo is drawn. **Original** keeps the picture as
+the camera sees it. The improved looks are made for thermal paper: they light the
+face, sharpen it, keep texture in dark hair and fade the background to white.
+**Print every look to compare** prints one test photo in all of them, so pick the
+best on the stand's own paper.
+
 **Test camera** shows the live picture, takes a test photo and prints it. If the
 camera does not open for a visitor, they get their result without a photo and
 the menu's last error says why. A browser only allows the camera on `localhost`
@@ -241,6 +262,26 @@ from it, so a new event is a file rather than a code change.
 Defaults are compiled into the binary. Anything in `events/` overrides them by
 code. Use the **New event** form in the designer to write one, or copy
 `events/example-event.json` by hand.
+
+A questions scenario can show its own moving pictures:
+
+```json
+"art": {
+  "left": "https://cdn.example.com/watcher.png",
+  "middle": "https://cdn.example.com/traveller.png",
+  "right": "https://cdn.example.com/officer.png",
+  "flyer": "https://cdn.example.com/airship.png"
+}
+```
+
+`left` and `right` stand at the foot of the start screen, in the snow. `middle`
+stands between them under the button, or beside it on a wide screen. `flyer`
+hovers above the headline, then flies back and forth across the questions. Draw
+it facing right; it is mirrored on the way back. Leave any of them out. Use
+https links to images with a transparent background. The stand keeps its own copy
+of every image an event links to, in `pictures` beside the settings, so they show
+at once and without internet after the first load. To change an image, give the
+new one a new link.
 
 ## The Windows app
 

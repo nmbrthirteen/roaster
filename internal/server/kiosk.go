@@ -42,6 +42,7 @@ func (s *Server) stand(mux *http.ServeMux) {
 	mux.HandleFunc("/receipt/failed", s.receiptFailed)
 	mux.HandleFunc("/camera/failed", s.cameraFailed)
 	mux.HandleFunc("/health", s.health)
+	mux.HandleFunc("GET /media/web", s.webMedia)
 	mux.HandleFunc("GET /media/{name}", s.media)
 
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
@@ -301,8 +302,8 @@ func (s *Server) receiptFailed(w http.ResponseWriter, r *http.Request) {
 func (s *Server) health(w http.ResponseWriter, r *http.Request) {
 	_, spec := s.st.printer()
 	w.Header().Set("Content-Type", "application/json")
-	fmt.Fprintf(w, `{"ok":true,"uptimeSeconds":%d,"printer":%q,"event":%q,"terminal":%q}`+"\n",
-		int(time.Since(s.started).Seconds()), spec, s.st.config().Event, s.st.config().Terminal)
+	fmt.Fprintf(w, `{"ok":true,"uptimeSeconds":%d,"printer":%q,"printerProblem":%q,"event":%q,"terminal":%q}`+"\n",
+		int(time.Since(s.started).Seconds()), spec, s.knownTrouble(), s.st.config().Event, s.st.config().Terminal)
 }
 
 func qr(w http.ResponseWriter, r *http.Request) {

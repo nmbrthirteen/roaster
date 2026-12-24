@@ -3,17 +3,23 @@ package printer
 
 import (
 	"fmt"
-	"net"
 	"os"
 	"os/exec"
 	"strings"
-	"time"
 )
 
+// A Printer takes one job at a time. Print returns nil only when nothing says
+// the job did not come out, and a job that failed is not left to print later.
 type Printer interface {
 	Print(job []byte) error
 	Name() string
 }
+
+// clearing goes ahead of the job after one that broke off part way. The printer
+// still counts the rest of a picture then, and would print the new job's
+// commands as specks. Zeros fill the widest band of a receipt with white, and
+// between commands they do nothing.
+var clearing = make([]byte, 72*256)
 
 // Open builds a printer from a spec: tcp:host:9100, win:queue, lp:queue,
 // usb:/dev/usb/lp0 or file:path. file: writes the raw job to a file, replacing
@@ -25,7 +31,7 @@ func Open(spec string) (Printer, error) {
 	}
 	switch kind {
 	case "tcp":
-		return tcpPrinter{addr: target}, nil
+		return &tcpPrinter{addr: target}, nil
 	case "usb":
 		return usbPrinter{dev: target}, nil
 	case "win":
@@ -37,28 +43,6 @@ func Open(spec string) (Printer, error) {
 	default:
 		return nil, fmt.Errorf("unknown printer transport %q", kind)
 	}
-}
-
-// tcpPrinter opens a fresh connection per job, so a printer unplugged between
-// receipts recovers on the next one instead of wedging the queue.
-type tcpPrinter struct{ addr string }
-
-func (p tcpPrinter) Name() string { return "tcp " + p.addr }
-
-func (p tcpPrinter) Print(job []byte) error {
-	conn, err := net.DialTimeout("tcp", p.addr, 3*time.Second)
-	if err != nil {
-		return fmt.Errorf("connect %s: %w", p.addr, err)
-	}
-	defer conn.Close()
-
-	if err := conn.SetWriteDeadline(time.Now().Add(10 * time.Second)); err != nil {
-		return err
-	}
-	if _, err := conn.Write(job); err != nil {
-		return fmt.Errorf("write to %s: %w", p.addr, err)
-	}
-	return nil
 }
 
 type usbPrinter struct{ dev string }

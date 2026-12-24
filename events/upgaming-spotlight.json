@@ -29,6 +29,12 @@
       "lede": "უპასუხე ხუთ კითხვას. დანარჩენს ექიმი გეტყვის.",
       "start": "დაწყება",
       "ask": 5,
+      "art": {
+        "left": "https://res.cloudinary.com/dz4vixqpr/image/upload/v1798105076/Chat_GPT_Image_Dec_24_2026_01_37_16_PM_979f305ebc.png",
+        "middle": "https://res.cloudinary.com/dz4vixqpr/image/upload/v1798106508/Chat_GPT_Image_Dec_24_2026_02_00_16_PM_471635e45b.png",
+        "right": "https://res.cloudinary.com/dz4vixqpr/image/upload/v1798105082/Chat_GPT_Image_Dec_24_2026_01_18_06_PM_4a4f31b135.png",
+        "flyer": "https://res.cloudinary.com/dz4vixqpr/image/upload/v1798105081/Bearded_Pilot_Faces_the_Young_Rider_7d1ec38f39.png"
+      },
       "shuffle": true,
       "minWait": 7.2,
       "intent": "How 'unreasonable' the visitor is about ideas and work. Each question has a safe answer, a medium answer and a crazy answer. Spotlight is an event for people who start things.",
