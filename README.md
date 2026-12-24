@@ -223,10 +223,17 @@ browser to close, no address bar to reach, one thing to open. It starts
 `roaster.exe` beside it and keeps that running.
 
 It fills the screen and has no title bar, because a visitor has no use for one.
-It is an ordinary window underneath: Alt+Tab reaches it, Alt+F4 closes it, and
-nothing holds it in front of anything else. Holding the screen is kiosk mode's
-job, and it does that job to whatever application it is given. `-window` opens
-it with a title bar instead, which is what the designer does.
+It is an ordinary window underneath: Alt+Tab reaches it and Alt+F4 closes it.
+Holding the screen is kiosk mode's job, and it does that job to whatever
+application it is given. `-window` opens it with a title bar instead, which is
+what the designer does.
+
+The app closes one gap itself. A three-finger swipe down would minimise the
+stand and leave a visitor on the Windows desktop. While it fills the screen, the
+app turns Windows' three-finger gestures off, and it comes back to the front if
+it is minimised or the desktop or Task View covers it. Some Windows builds only
+read the gesture setting at sign-in. **Exit kiosk** in the hidden menu closes the
+app and puts the setting back.
 
 | What goes wrong | What it does |
 |---|---|

@@ -35,9 +35,10 @@ const (
 	tickEvery = 1000 // ms
 )
 
-// An ordinary window: it can be moved, minimised, alt-tabbed and closed. Kiosk
-// mode is Windows' job, and it does it to whatever application it is given.
-// Nothing here tries to hold the screen.
+// An ordinary window: it can be alt-tabbed and closed. Kiosk mode is Windows'
+// job, with one exception: a stand that fills the screen does not stay
+// minimised, because a three-finger swipe down would leave a visitor on the
+// desktop. See hold_windows.go.
 var (
 	live       *host
 	onMessage  = syscall.NewCallback(wndProc)
@@ -113,6 +114,8 @@ func (h *host) run() error {
 	go h.watchServer()
 	if !h.s.window {
 		go fullBrightness()
+		quietGestures()
+		defer restoreGestures()
 	}
 
 	h.pump()
@@ -147,7 +150,7 @@ func (h *host) register(instance uintptr) error {
 func (h *host) open(instance uintptr) error {
 	// The stand fills the screen and has no title bar, because a visitor has no
 	// use for one. It is still an ordinary window underneath: Alt+Tab reaches
-	// it, Alt+F4 closes it, and nothing holds it in front of anything else.
+	// it, and Alt+F4 closes it.
 	at := screen()
 	style := uintptr(wsPopup | wsClipChildren)
 	x, y := at.monitor.left, at.monitor.top
@@ -258,6 +261,7 @@ func (h *host) tick() {
 		h.leave()
 		return
 	}
+	h.stayInFront()
 	switch {
 	case h.up.Load() && h.page != targetPage:
 		h.navigate()
@@ -328,7 +332,26 @@ func stopped(c <-chan struct{}) bool {
 func wndProc(hwnd, message, wParam, lParam uintptr) uintptr {
 	h := live
 	switch message {
+	case wmSysCommand:
+		if h != nil && !h.s.window && wParam&0xFFF0 == scMinimize {
+			return 0
+		}
+
+	case wmBringBack:
+		if h != nil {
+			h.bringBack()
+		}
+		return 0
+
 	case wmSize:
+		if wParam == sizeMinimized {
+			// Restoring from inside the minimise would nest the two, so it is
+			// posted for right after.
+			if h != nil && !h.s.window {
+				postMessage.Call(hwnd, wmBringBack, 0, 0)
+			}
+			return 0
+		}
 		if h != nil && h.view != nil {
 			h.view.Resize()
 		}
