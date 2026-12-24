@@ -2621,6 +2621,9 @@
     chosen: false,   // this page prints, rather than the server
     opening: null,
     last: '',        // how much the last print sent, and how long it took
+    stuck: false,    // the page still holds a port it can neither use nor close
+    restoring: false,
+    room: 16 * 1024, // the port's buffer, about a third of a photo receipt
 
     // Windows can hold on to a port for some seconds after the page that had it
     // is gone, and a printer moved to another socket is a new port beside the
@@ -2634,6 +2637,7 @@
     },
     async find(tries) {
       let failure = new Error('The printer is unplugged. Check the cable.');
+      let stuck = false;
       for (let i = 0; i < tries; i++) {
         if (i) await new Promise(done => setTimeout(done, 1000));
         const ports = await navigator.serial.getPorts();
@@ -2643,18 +2647,27 @@
             if (!port.writable) {
               // One left half open by an unplugged cable has to be closed first.
               // On any other this fails, and that is fine.
-              await port.close().catch(() => {});
-              // Room for a whole receipt. The default holds 255 bytes, four
-              // rows of a photo, and a printer that runs dry stops, leaving a
-              // white line where the paper moved.
-              await port.open({ baudRate: 115200, bufferSize: 64 * 1024 });
+              await inTime(port.close(), 3000).catch(() => {});
+              // The default buffer holds 255 bytes, four rows of a photo, and a
+              // printer that runs dry stops, leaving a white line where the
+              // paper moved.
+              await inTime(port.open({ baudRate: 115200, bufferSize: this.room }), 10000, 'The printer did not answer. Check that it is on.');
             }
             this.port = port;
+            this.stuck = false;
             return;
-          } catch (err) { failure = err; }
+          } catch (err) {
+            failure = err;
+            stuck = stuck || err.name === 'InvalidStateError';
+          }
         }
       }
-      const err = new Error('Could not open the printer: ' + failure.message);
+      // An open or a close that never finished leaves the port to this page for
+      // good. Only a new page can have it.
+      this.stuck = stuck;
+      const err = new Error(stuck
+        ? 'The printer connection is stuck. Press Connect printer in the hidden menu to free it.'
+        : 'Could not open the printer: ' + failure.message);
       err.unsent = true;
       throw err;
     },
@@ -2662,12 +2675,16 @@
 
     async restore() {
       if (!hasSerial || localStorage.getItem('printVia') === 'server') return;
-      if (!(await navigator.serial.getPorts()).length) return;
-      this.chosen = true;
-      while (this.chosen && !this.ready()) {
-        await this.open(1).catch(() => {}); // a print says why; this only keeps trying
-        if (!this.ready()) await new Promise(done => setTimeout(done, 5000));
-      }
+      if (this.restoring) return;
+      this.restoring = true;
+      try {
+        if (!(await navigator.serial.getPorts()).length) return;
+        this.chosen = true;
+        while (this.chosen && !this.ready()) {
+          await this.open(1).catch(() => {}); // a print says why; this only keeps trying
+          if (!this.ready()) await new Promise(done => setTimeout(done, 5000));
+        }
+      } finally { this.restoring = false; }
     },
     async connect() {
       if (!hasSerial) throw new Error('This browser has no Web Serial.');
@@ -2701,12 +2718,15 @@
       const began = Date.now();
       let failure = null;
       try {
-        for (let i = 0; i < bytes.length; i += 4096) {
-          await inTime(writer.write(bytes.subarray(i, i + 4096)), 15000);
+        // A write settles once the bytes are in the buffer, so a buffer of zeros
+        // follows: when those fit, the receipt has left it. A printer skips
+        // zeros. Closing the stream would wait too, but on Windows that can
+        // block the port for good.
+        const job = new Uint8Array(bytes.length + this.room);
+        job.set(bytes);
+        for (let i = 0; i < job.length; i += 4096) {
+          await inTime(writer.write(job.subarray(i, i + 4096)), 15000);
         }
-        // A write settles once the bytes are in the buffer. Closing waits until
-        // the printer has them, and the port gives the next receipt a new stream.
-        await inTime(writer.close(), 15000);
         this.last = `${Math.ceil(bytes.length / 1024)} KB in ${((Date.now() - began) / 1000).toFixed(1)} s`;
       } catch (err) {
         // A printer out of paper stops reading and the write never settles.
@@ -2715,15 +2735,17 @@
         await inTime(writer.abort(), 3000).catch(() => {});
       } finally { writer.releaseLock(); }
       if (!failure) return;
-      // The next receipt opens the port afresh.
+      // The next receipt opens the port afresh. Trying now finds a stuck one
+      // before the next visitor does.
       await inTime(port.close(), 3000).catch(() => {});
+      this.restore().catch(() => {});
       throw failure;
     },
   };
-  function inTime(p, ms) {
+  function inTime(p, ms, words = 'The printer stopped taking data. Check the paper and the cable.') {
     let timer;
     const late = new Promise((_, reject) => {
-      timer = setTimeout(() => reject(new Error('The printer stopped taking data. Check the paper and the cable.')), ms);
+      timer = setTimeout(() => reject(new Error(words)), ms);
     });
     return Promise.race([p, late]).finally(() => clearTimeout(timer));
   }
@@ -3171,6 +3193,11 @@
     }, 'change');
 
     on('aConnect', async () => {
+      if (serial.stuck) {
+        localStorage.setItem('printVia', 'browser');
+        say('Freeing the printer. The page reloads.');
+        return reloadWhenUp();
+      }
       try { await serial.connect(); say('Printer connected in this browser.'); }
       catch (err) { say(err.message || 'No printer chosen.', true); }
     });
@@ -3644,6 +3671,13 @@
   // a new version perhaps, or has new events. The start screen then reloads.
   // Asking also tells the stand's app that this page is alive.
   const revision = {{.Revision}};
+  // A reload frees a stuck printer. Once a minute at most, so a driver that
+  // hangs every time does not leave the start screen flickering.
+  function freesPrinter() {
+    if (!serial.stuck || Date.now() - Number(sessionStorage.getItem('freedPrinter')) < 60 * 1000) return false;
+    sessionStorage.setItem('freedPrinter', Date.now());
+    return true;
+  }
   // What the printer says is wrong, '' when nothing is.
   const printer = {
     async ask() {
@@ -3653,7 +3687,7 @@
         const res = await fetch('/health?page=1', { cache: 'no-store', signal: giveUp.signal });
         if (!res.ok) throw new Error(res.status);
         const health = await res.json();
-        if (health.revision !== revision && current === 'entry' && admin.el.hidden && !$('handle').value) location.reload();
+        if (current === 'entry' && admin.el.hidden && !$('handle').value && (health.revision !== revision || freesPrinter())) location.reload();
         return serial.chosen ? '' : health.printerProblem;
       } finally { clearTimeout(timer); }
     },
