@@ -345,9 +345,23 @@ func ApplyWith(ctx context.Context, rel Release, dir string, report func(Progres
 	return Result{Version: rel.Tag, NeedsReboot: needsReboot}, nil
 }
 
+// Previous says whether the build an update replaced is still here to go back
+// to. Both halves have to be: one new and one old binary were never tested
+// together.
+func Previous(dir string) bool {
+	for _, name := range []string{"kiosk.exe", "roaster.exe"} {
+		if _, err := os.Stat(filepath.Join(dir, name+".old")); err != nil {
+			return false
+		}
+	}
+	return true
+}
+
 // Rollback puts back whatever an update stepped aside. It is what the
 // launcher calls on itself when the build it just installed will not stay up.
 func Rollback(dir string) error {
+	mu.Lock()
+	defer mu.Unlock()
 	for _, name := range []string{"kiosk.exe", "roaster.exe"} {
 		oldPath := filepath.Join(dir, name+".old")
 		if _, err := os.Stat(oldPath); err != nil {

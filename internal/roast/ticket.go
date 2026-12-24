@@ -103,6 +103,10 @@ func (r Roast) answered(ev event.Event, terminal string) *receipt.Doc {
 		receipt.KV{Label: sc.Name, Value: r.At.Format("2 Jan 2006, 15:04")},
 		heavy,
 	)
+	if r.Photo != nil {
+		d.Add(gap)
+		r.portrait(d, sc)
+	}
 	if r.Archetype != "" {
 		d.Add(brk, receipt.Text{Value: r.Archetype, Style: receipt.Style{Align: receipt.AlignCenter, Bold: true, Tall: true}})
 	}
@@ -156,8 +160,9 @@ func (r Roast) brief(ev event.Event, sc event.Scenario, title, terminal string) 
 		receipt.Text{Value: fmt.Sprintf("#%s | %s", terminal, r.At.Format("2 Jan 2006, 15:04")), Style: center},
 		heavy,
 		gap,
-		receipt.Text{Value: sc.Result.Verdict, Style: bold},
 	)
+	r.portrait(d, sc)
+	d.Add(receipt.Text{Value: sc.Result.Verdict, Style: bold})
 	if r.Archetype != "" {
 		d.Add(receipt.Text{Value: r.Archetype, Style: receipt.Style{Align: receipt.AlignCenter, Bold: true, Double: true}})
 	}
@@ -175,6 +180,18 @@ func (r Roast) brief(ev event.Event, sc event.Scenario, title, terminal string) 
 	d.Add(gap, heavy)
 	r.compactStub(d, ev)
 	return d
+}
+
+// portrait is the visitor's photo with the scenario's stamp on it.
+func (r Roast) portrait(d *receipt.Doc, sc event.Scenario) {
+	if r.Photo == nil {
+		return
+	}
+	stamp := "CONFIRMED"
+	if sc.Lang == "ka" {
+		stamp = "დადასტურებულია"
+	}
+	d.Add(receipt.Photo{Raster: *r.Photo, Stamp: stamp})
 }
 
 // masthead is the logo, the title and the stand, the same on every receipt.

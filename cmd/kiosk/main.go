@@ -275,6 +275,16 @@ func at(target, page string) string {
 	return u.String()
 }
 
+// sameOrigin compares what the browser compares: scheme, host and port.
+func sameOrigin(a, b string) bool {
+	x, err := url.Parse(a)
+	if err != nil || x.Host == "" {
+		return false
+	}
+	y, err := url.Parse(b)
+	return err == nil && x.Scheme == y.Scheme && strings.EqualFold(x.Host, y.Host)
+}
+
 func health(target string) string {
 	u, err := url.Parse(target)
 	if err != nil {

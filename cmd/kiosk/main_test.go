@@ -25,3 +25,21 @@ func TestTheWatchedWindowIsNotAskedToWatchAgain(t *testing.T) {
 		t.Errorf("the window must get every flag but -watch, or it would start watching itself, got %v", got)
 	}
 }
+
+func TestOnlyTheStandsOwnPageMayAskForTheCamera(t *testing.T) {
+	const home = "http://localhost:3000/kiosk"
+	for asker, want := range map[string]bool{
+		"http://localhost:3000/":          true,
+		"http://LOCALHOST:3000":           true,
+		"https://localhost:3000/":         false,
+		"http://localhost:8080/":          false,
+		"http://localhost.evil.com:3000/": false,
+		"https://portal.venue.example/":   false,
+		"about:blank":                     false,
+		"":                                false,
+	} {
+		if got := sameOrigin(asker, home); got != want {
+			t.Errorf("sameOrigin(%q) = %v, want %v", asker, got, want)
+		}
+	}
+}

@@ -40,6 +40,7 @@ func (s *Server) stand(mux *http.ServeMux) {
 	mux.HandleFunc("/receipt/print", s.printReceipt)
 	mux.HandleFunc("/receipt/printed", s.receiptPrinted)
 	mux.HandleFunc("/receipt/failed", s.receiptFailed)
+	mux.HandleFunc("/camera/failed", s.cameraFailed)
 	mux.HandleFunc("/health", s.health)
 	mux.HandleFunc("GET /media/{name}", s.media)
 
@@ -68,6 +69,7 @@ type kioskPage struct {
 	Lang     string
 	TimeZone string
 	Snow     bool // the page still checks the season and reduced motion
+	Camera   cameraSettings
 
 	// Asked is the scenario a questions stand runs; nil on any other pack.
 	Asked *event.Scenario
@@ -85,7 +87,7 @@ func (s *Server) page(w http.ResponseWriter, r *http.Request) {
 	if headline == stockHeadline {
 		headline = pack.Headline
 	}
-	page := kioskPage{Event: ev, Pack: pack, Headline: headline, Lede: pack.Lede, Lang: "en", TimeZone: s.st.config().Zone().String(), Snow: s.st.config().Snow != "off"}
+	page := kioskPage{Event: ev, Pack: pack, Headline: headline, Lede: pack.Lede, Lang: "en", TimeZone: s.st.config().Zone().String(), Snow: s.st.config().Snow != "off", Camera: s.camera()}
 	if pack.Lookup == roast.LookupQuestions {
 		page.Headline = pack.Headline
 		page.Lede = "This event has no questions yet. Ask anyone at the stand."
@@ -218,11 +220,19 @@ func (s *Server) search(w http.ResponseWriter, r *http.Request) {
 
 // receiptBytes hands the raw job to a page printing over Web Serial.
 func (s *Server) receiptBytes(w http.ResponseWriter, r *http.Request) {
-	rst, ok := s.st.recall(r.URL.Query().Get("code"))
+	r.Body = http.MaxBytesReader(w, r.Body, photoBody)
+	rst, ok := s.st.recall(r.FormValue("code"))
 	if !ok {
 		http.Error(w, "no such roast", http.StatusNotFound)
 		return
 	}
+	photo, err := readPhoto(r)
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusBadRequest)
+		return
+	}
+	// rst is this request's copy: the one kept for a reprint has no photo.
+	rst.Photo = photo
 	w.Header().Set("Content-Type", "application/octet-stream")
 	w.Write(rst.Doc(s.pick(r), s.st.config().Terminal).ESCPOS(s.assets))
 }
@@ -234,11 +244,19 @@ func (s *Server) printReceipt(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "post only", http.StatusMethodNotAllowed)
 		return
 	}
+	r.Body = http.MaxBytesReader(w, r.Body, photoBody)
 	rst, ok := s.st.recall(r.FormValue("code"))
 	if !ok {
 		http.Error(w, "no such roast", http.StatusNotFound)
 		return
 	}
+	photo, err := readPhoto(r)
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusBadRequest)
+		return
+	}
+	// rst is this request's copy: the one kept for a reprint has no photo.
+	rst.Photo = photo
 	if s.send(w, rst.Doc(s.pick(r), s.st.config().Terminal), "receipt") {
 		s.printed(rst.Code)
 	}

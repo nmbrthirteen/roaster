@@ -412,3 +412,15 @@ func TestADownloadThatStallsFailsAndChangesNothing(t *testing.T) {
 		t.Errorf("the half download was left behind")
 	}
 }
+
+func TestGoingBackNeedsBothPreviousBinaries(t *testing.T) {
+	dir := t.TempDir()
+	mustWrite(t, filepath.Join(dir, "kiosk.exe.old"), []byte("kiosk"))
+	if Previous(dir) {
+		t.Errorf("one old binary is not a build to go back to")
+	}
+	mustWrite(t, filepath.Join(dir, "roaster.exe.old"), []byte("roaster"))
+	if !Previous(dir) {
+		t.Errorf("both old binaries are there")
+	}
+}
