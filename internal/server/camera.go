@@ -1,6 +1,7 @@
 package server
 
 import (
+	"cmp"
 	"encoding/base64"
 	"errors"
 	"fmt"
@@ -14,11 +15,15 @@ import (
 // photoBody bounds a print request. The largest portrait is 42 KB encoded.
 const photoBody = 128 << 10
 
+// testPhotos is the most portraits one test print holds, one for each look.
+const testPhotos = 4
+
 // cameraSettings is what the page needs to take a portrait this stand prints.
 type cameraSettings struct {
 	On     bool   `json:"on"`
 	At     string `json:"at"`
 	Turn   int    `json:"turn"`
+	Look   string `json:"look"`
 	Width  int    `json:"width"`
 	Height int    `json:"height"`
 }
@@ -30,7 +35,7 @@ func (s *Server) camera() cameraSettings {
 		at = "left"
 	}
 	w, h := receipt.PhotoSize()
-	return cameraSettings{On: cfg.Camera, At: at, Turn: cfg.CameraTurn, Width: w, Height: h}
+	return cameraSettings{On: cfg.Camera, At: at, Turn: cfg.CameraTurn, Look: cmp.Or(cfg.CameraLook, "medium"), Width: w, Height: h}
 }
 
 // readPhoto takes the portrait's dots off a print request, nil when there is
@@ -40,6 +45,10 @@ func readPhoto(r *http.Request) (*receipt.Raster, error) {
 	if v == "" {
 		return nil, nil
 	}
+	return decodePhoto(v)
+}
+
+func decodePhoto(v string) (*receipt.Raster, error) {
 	bits, err := base64.StdEncoding.DecodeString(v)
 	if err != nil {
 		return nil, errors.New("the photo did not arrive whole")
@@ -47,26 +56,42 @@ func readPhoto(r *http.Request) (*receipt.Raster, error) {
 	return receipt.NewPhoto(bits)
 }
 
-// printPhotoTest prints a portrait on its own from the hidden menu, so the
+// printPhotoTest prints portraits on their own from the hidden menu, so the
 // lens, the light and the paper can be checked without answering questions.
+// Several at once, each with its label, compare the looks on the real paper.
 func (s *Server) printPhotoTest(w http.ResponseWriter, r *http.Request) {
-	r.Body = http.MaxBytesReader(w, r.Body, photoBody)
-	photo, err := readPhoto(r)
-	if err != nil {
-		http.Error(w, err.Error(), http.StatusBadRequest)
+	r.Body = http.MaxBytesReader(w, r.Body, testPhotos*photoBody)
+	if err := r.ParseForm(); err != nil {
+		http.Error(w, "the photos did not arrive whole", http.StatusBadRequest)
 		return
 	}
-	if photo == nil {
+	photos, labels := r.PostForm["photo"], r.PostForm["label"]
+	if len(photos) == 0 {
 		http.Error(w, "Take a test photo first.", http.StatusBadRequest)
 		return
 	}
+	if len(photos) > testPhotos {
+		http.Error(w, fmt.Sprintf("at most %d test photos at once", testPhotos), http.StatusBadRequest)
+		return
+	}
 	d := &receipt.Doc{}
-	d.Add(
-		receipt.Feed{Lines: 1},
-		receipt.Photo{Raster: *photo, Stamp: "TEST"},
-		receipt.Text{Value: "Camera test", Style: receipt.Style{Align: receipt.AlignCenter}},
-		receipt.Cut{},
-	)
+	for i, v := range photos {
+		photo, err := decodePhoto(v)
+		if err != nil {
+			http.Error(w, err.Error(), http.StatusBadRequest)
+			return
+		}
+		label := "Camera test"
+		if i < len(labels) {
+			label = string([]rune(labels[i])[:min(40, len([]rune(labels[i])))])
+		}
+		d.Add(
+			receipt.Feed{Lines: 1},
+			receipt.Photo{Raster: *photo, Stamp: "TEST"},
+			receipt.Text{Value: label, Style: receipt.Style{Align: receipt.AlignCenter}},
+		)
+	}
+	d.Add(receipt.Cut{})
 	if r.PostFormValue("via") == "browser" {
 		w.Header().Set("Content-Type", "application/octet-stream")
 		w.Write(d.ESCPOS(s.assets))

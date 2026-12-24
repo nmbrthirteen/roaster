@@ -16,6 +16,9 @@ roaster.json
 
 .DS_Store
 
+# Copies of the events' web images
+/pictures/
+
 # Where the view keeps its cache and storage
 kiosk-data/
 

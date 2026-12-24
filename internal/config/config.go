@@ -29,6 +29,11 @@ type Config struct {
 	CameraAt   string `json:"cameraAt,omitempty"`   // where the lens is, for the arrow: "left", "right" or "top"; empty is left
 	CameraTurn int    `json:"cameraTurn,omitempty"` // degrees clockwise that put the picture upright
 
+	// CameraLook is how the photo is turned into dots: "original" keeps the
+	// picture as it is, and "soft", "medium" and "strong" redraw it for thermal
+	// paper. Empty is medium.
+	CameraLook string `json:"cameraLook,omitempty"`
+
 	Printer   string `json:"printer"`           // tcp:host:9100, lp:queue or file:path
 	Columns   int    `json:"columns,omitempty"` // characters per line; empty is 48
 	Text      string `json:"text,omitempty"`    // "font" lets the printer draw letters; empty draws them as an image

@@ -48,7 +48,7 @@ func TestANetworkPrinterReportsNoPaper(t *testing.T) {
 		}
 	}()
 
-	st, err := tcpPrinter{addr: ln.Addr().String()}.Check()
+	st, err := (&tcpPrinter{addr: ln.Addr().String()}).Check()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -65,7 +65,7 @@ func TestANetworkPrinterThatIsGoneSaysSo(t *testing.T) {
 	addr := ln.Addr().String()
 	ln.Close()
 
-	st, err := tcpPrinter{addr: addr}.Check()
+	st, err := (&tcpPrinter{addr: addr}).Check()
 	if err != nil || st.Problem != "Printer not reachable" {
 		t.Errorf("got %+v, %v", st, err)
 	}

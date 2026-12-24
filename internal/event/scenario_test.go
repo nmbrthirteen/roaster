@@ -235,6 +235,8 @@ func TestCategoriesAndLevelsAreChecked(t *testing.T) {
 		"a level naming no outcome":     func(sc *Scenario) { sc.Levels[0].Outcomes = []string{"nobody"} },
 		"an empty level":                func(sc *Scenario) { sc.Levels[0].Outcomes = nil },
 		"an image outside media":        func(sc *Scenario) { sc.Outcomes[0].Image = "../secret.gif" },
+		"art outside media":             func(sc *Scenario) { sc.Art.Flyer = "../secret.png" },
+		"middle art outside media":      func(sc *Scenario) { sc.Art.Middle = "../secret.png" },
 		"a plain http image":            func(sc *Scenario) { sc.WaitImage = "http://example.com/a.gif" },
 		"a wait too long":               func(sc *Scenario) { sc.MinWait = 60 },
 		"an empty formula":              func(sc *Scenario) { sc.Formulas = []string{" "} },
@@ -248,6 +250,7 @@ func TestCategoriesAndLevelsAreChecked(t *testing.T) {
 		}
 	}
 	sc := leveled()
+	sc.Art = Art{Left: "a.png", Middle: "c.png", Flyer: "https://cdn.example.com/b.webp"}
 	sc.Outcomes[0].Image, sc.WaitImage = "doctor-1.gif", "https://cdn.example.com/doc.png"
 	if err := sc.Check(); err != nil {
 		t.Errorf("a media file name and an https URL are both fine: %v", err)

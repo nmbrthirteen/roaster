@@ -8,6 +8,7 @@
 package server
 
 import (
+	"cmp"
 	"context"
 	"crypto/subtle"
 	"encoding/json"
@@ -25,6 +26,7 @@ import (
 	"github.com/upgaming/roaster/internal/event"
 	"github.com/upgaming/roaster/internal/receipt"
 	"github.com/upgaming/roaster/internal/roast"
+	"github.com/upgaming/roaster/internal/state"
 	"github.com/upgaming/roaster/internal/ui"
 )
 
@@ -36,9 +38,14 @@ type Options struct {
 	Provider roast.Provider // set by tests; a stand builds its own from the settings
 	Assets   receipt.Assets
 	Events   string // where Refresh events lists event files; empty is event.Source
+
+	// Pictures is where copies of the events' web images are kept. Empty is
+	// beside the settings.
+	Pictures string
 }
 
 type Server struct {
+	pictures *pictures
 	st       *station
 	provider roast.Provider
 	assets   receipt.Assets
@@ -46,6 +53,10 @@ type Server struct {
 	started  time.Time
 	netState atomic.Pointer[string]
 	queued   atomic.Int64 // when the print queue was first seen holding a job, in Unix nanoseconds
+
+	// printing holds one token, taken by whoever is talking to the printer.
+	printing chan struct{}
+	trouble  printerTrouble
 
 	designer *template.Template
 	kiosk    *template.Template
@@ -84,8 +95,10 @@ func New(o Options) (*Server, error) {
 		provider: o.Provider,
 		assets:   o.Assets,
 		events:   o.Events,
+		pictures: newPictures(cmp.Or(o.Pictures, state.Path("pictures"))),
 		started:  time.Now(),
 		now:      time.Now,
+		printing: make(chan struct{}, 1),
 		pinFails: map[string]*pinRecord{},
 		designer: template.Must(template.ParseFS(ui.FS, "preview.html")),
 		kiosk:    template.Must(template.ParseFS(ui.FS, "kiosk.html")),
@@ -133,6 +146,10 @@ func (s *Server) pick(r *http.Request) event.Event {
 	return set.First()
 }
 
+// waitForPrinter is how long a receipt waits for the one before it. Set shorter
+// by tests.
+var waitForPrinter = 10 * time.Second
+
 // send prints a document and says what happened, in words meant for the person
 // standing at the stand rather than for a log. It reports whether it printed.
 func (s *Server) send(w http.ResponseWriter, doc *receipt.Doc, what string) bool {
@@ -143,8 +160,22 @@ func (s *Server) send(w http.ResponseWriter, doc *receipt.Doc, what string) bool
 		return false
 	}
 	job := doc.ESCPOS(s.assets)
-	if err := prn.Print(job); err != nil {
-		log.Printf("print: %v", err)
+
+	select {
+	case s.printing <- struct{}{}:
+		defer func() { <-s.printing }()
+	case <-time.After(waitForPrinter):
+		const busy = "The printer is still busy with the last receipt. Try again in a moment."
+		log.Printf("print %s: %s", what, busy)
+		s.st.printFailure(busy)
+		http.Error(w, busy, http.StatusServiceUnavailable)
+		return false
+	}
+
+	start := time.Now()
+	err := prn.Print(job)
+	log.Printf("print %s, %d bytes to %s, took %s, error: %v", what, len(job), prn.Name(), time.Since(start).Round(time.Millisecond), err)
+	if err != nil {
 		s.st.printFailure(err.Error())
 		http.Error(w, err.Error(), http.StatusBadGateway)
 		return false

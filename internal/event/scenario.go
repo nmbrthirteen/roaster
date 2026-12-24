@@ -45,6 +45,9 @@ type Scenario struct {
 	// events folder's media folder.
 	WaitImage string `json:"waitImage,omitempty"`
 
+	// Art is the scenario's own pictures around the start screen and questions.
+	Art Art `json:"art,omitzero"`
+
 	// Intent says what the questions are about, for whoever writes the result.
 	Intent string `json:"intent"`
 
@@ -57,6 +60,18 @@ type Scenario struct {
 	// pass holds the candidates, and the first candidate is the result unless
 	// a picker chooses another.
 	Levels []Level `json:"levels,omitempty"`
+}
+
+// Art is a scenario's pictures. Each is an https URL, or a file name in the
+// events folder's media folder; empty leaves its place empty.
+type Art struct {
+	Left  string `json:"left,omitempty"`  // stands at the lower left of the start screen
+	Right string `json:"right,omitempty"` // stands at the lower right of the start screen
+	// Middle stands under the start button, or beside it on a wide screen.
+	Middle string `json:"middle,omitempty"`
+	// Flyer hovers at the top of the start screen and flies to and fro across
+	// the questions. It is drawn facing right and mirrored on the way back.
+	Flyer string `json:"flyer,omitempty"`
 }
 
 // Level is a band of total scores and the outcomes it can land on.
@@ -157,6 +172,15 @@ func MediaOK(s string) bool {
 	return s == "" || strings.HasPrefix(s, "https://") || mediaName.MatchString(s)
 }
 
+// Pictures lists every image the scenario shows, places left empty included.
+func (sc Scenario) Pictures() []string {
+	out := []string{sc.WaitImage, sc.Art.Left, sc.Art.Middle, sc.Art.Right, sc.Art.Flyer}
+	for _, o := range sc.Outcomes {
+		out = append(out, o.Image)
+	}
+	return out
+}
+
 // Normalise fills what a hand-written scenario left out.
 func (sc *Scenario) Normalise() {
 	if sc.Lang == "" {
@@ -232,6 +256,11 @@ func (sc Scenario) Check() error {
 	}
 	if !MediaOK(sc.WaitImage) {
 		return fmt.Errorf("scenario %s: waitImage must be an https URL or a media file name", sc.Key)
+	}
+	for _, src := range []string{sc.Art.Left, sc.Art.Middle, sc.Art.Right, sc.Art.Flyer} {
+		if !MediaOK(src) {
+			return fmt.Errorf("scenario %s: every art image must be an https URL or a media file name", sc.Key)
+		}
 	}
 	if sc.Ask == 0 {
 		if n := len(sc.Questions); n == 0 || n > MaxQuestions {

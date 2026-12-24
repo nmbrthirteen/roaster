@@ -42,25 +42,25 @@ func TestTheCameraIsOffUntilTheMenuTurnsItOn(t *testing.T) {
 	}
 
 	for _, bad := range []url.Values{
-		{"camera": {"yes"}}, {"cameraAt": {"behind"}}, {"cameraTurn": {"45"}}, {"cameraTurn": {"x"}},
+		{"camera": {"yes"}}, {"cameraAt": {"behind"}}, {"cameraTurn": {"45"}}, {"cameraTurn": {"x"}}, {"cameraLook": {"sepia"}},
 	} {
 		if w := postForm(h, "/admin/settings", "1379", bad); w.Code != http.StatusBadRequest {
 			t.Errorf("%v: got %d, want it refused", bad, w.Code)
 		}
 	}
 
-	good := url.Values{"camera": {"on"}, "cameraAt": {"top"}, "cameraTurn": {"90"}}
+	good := url.Values{"camera": {"on"}, "cameraAt": {"top"}, "cameraTurn": {"90"}, "cameraLook": {"original"}}
 	if w := postForm(h, "/admin/settings", "1379", good); w.Code != http.StatusOK {
 		t.Fatalf("got %d %s", w.Code, w.Body)
 	}
-	if page := get(t, h, "/kiosk").Body.String(); !strings.Contains(page, `"camera": {"on":true,"at":"top","turn":90,`) {
+	if page := get(t, h, "/kiosk").Body.String(); !strings.Contains(page, `"camera": {"on":true,"at":"top","turn":90,"look":"original",`) {
 		t.Errorf("the page should have the menu's settings")
 	}
 	saved, err := config.Load(s.st.path)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !saved.Camera || saved.CameraAt != "top" || saved.CameraTurn != 90 {
+	if !saved.Camera || saved.CameraAt != "top" || saved.CameraTurn != 90 || saved.CameraLook != "original" {
 		t.Errorf("a restart would lose the settings: %+v", saved)
 	}
 }
@@ -116,6 +116,15 @@ func TestTheMenuPrintsATestPhoto(t *testing.T) {
 	w := postForm(h, "/print/photo", "1379", url.Values{"photo": {aPhoto()}, "via": {"browser"}})
 	if w.Code != http.StatusOK || w.Body.Len() < 10_000 {
 		t.Errorf("the browser should get the job to print: %d, %d bytes", w.Code, w.Body.Len())
+	}
+	one := w.Body.Len()
+	sheet := url.Values{"photo": {aPhoto(), aPhoto(), aPhoto(), aPhoto()}, "label": {"Original", "Soft"}, "via": {"browser"}}
+	if w := postForm(h, "/print/photo", "1379", sheet); w.Code != http.StatusOK || w.Body.Len() < 3*one {
+		t.Errorf("four looks should print on one sheet: %d, %d bytes", w.Code, w.Body.Len())
+	}
+	sheet.Add("photo", aPhoto())
+	if w := postForm(h, "/print/photo", "1379", sheet); w.Code != http.StatusBadRequest {
+		t.Errorf("a fifth photo should be refused, got %d", w.Code)
 	}
 }
 
