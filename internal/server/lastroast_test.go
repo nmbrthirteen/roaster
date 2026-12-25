@@ -85,3 +85,19 @@ func TestADamagedLastReceiptDoesNotStopTheStand(t *testing.T) {
 		t.Errorf("a damaged file holds no receipt, got %+v", last)
 	}
 }
+
+// Every result gets the next number, a restart included, and a reprint keeps it.
+func TestTicketsAreNumberedInOrderAcrossARestart(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "roaster.json")
+	st := stationAt(t, path, stub{}).st
+	st.keep(roast.Roast{Code: "one"})
+	st.keep(roast.Roast{Code: "two"})
+
+	st = stationAt(t, path, stub{}).st
+	st.keep(roast.Roast{Code: "three"})
+	for code, want := range map[string]int{"two": 2, "three": 3} {
+		if r, ok := st.recall(code); !ok || r.Number != want {
+			t.Errorf("ticket %s is number %d, want %d", code, r.Number, want)
+		}
+	}
+}

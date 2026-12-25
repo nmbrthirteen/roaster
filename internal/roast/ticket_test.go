@@ -107,7 +107,7 @@ func TestAShortQuestionsReceiptLeavesTheAnswersToThePage(t *testing.T) {
 		Result: event.Result{Title: "Role match", Strengths: "Good at", Actions: "Next step", Answers: "What you said"},
 	}
 	r := Roast{
-		Code: "abc12", Pack: Questions, Handle: "Your role", Scenario: "role", At: time.Date(2026, 12, 10, 16, 0, 0, 0, time.UTC),
+		Code: "abc12", Number: 42, Pack: Questions, Handle: "Your role", Scenario: "role", At: time.Date(2026, 12, 10, 16, 0, 0, 0, time.UTC),
 		Archetype: "Backend", Verdict: "You like the terminal.",
 		Strengths: []string{"Reads logs.", "Writes tests."},
 		Actions:   []string{"See the roles.", "Apply today."},
@@ -125,7 +125,7 @@ func TestAShortQuestionsReceiptLeavesTheAnswersToThePage(t *testing.T) {
 	}
 
 	short, n := lines(event.ReceiptShort)
-	for _, want := range []string{"Role match", "#001", "10 Dec 2026", "Backend", "You like the terminal.", "Good at", "Reads logs.", "Next step", "See the roles.", "abc12"} {
+	for _, want := range []string{"Role match", "#042", "10 Dec 2026", "Backend", "You like the terminal.", "Good at", "Reads logs.", "Next step", "See the roles.", "abc12"} {
 		if !strings.Contains(short, want) {
 			t.Errorf("the short receipt should say %q", want)
 		}
@@ -169,5 +169,25 @@ func TestOnlyTheShortQuestionsReceiptCutsTight(t *testing.T) {
 	}
 	if n := feedBeforeCut(Roast{Code: "abc12", Pack: GitHub, Verdict: "v"}.Doc(event.Event{}, "001")); n != 5 {
 		t.Errorf("a GitHub roast feeds %d lines before its cut, want 5", n)
+	}
+}
+
+// A solid black strip stopped the paper on a stand's printer, and seconds of
+// receipt printed on top of themselves.
+func TestTheShortReceiptHasNoSolidBlackRows(t *testing.T) {
+	sc := event.Scenario{Key: "role", Lang: "ka", Result: event.Result{Receipt: event.ReceiptShort, Title: "თეთრი ბილეთი", Verdict: "დიაგნოზი"}}
+	img := Roast{Code: "abc12", Pack: Questions, Scenario: "role", Archetype: "ოფიციალურად შერეკილი", Verdict: "v"}.
+		Doc(event.Event{Scenarios: []event.Scenario{sc}}, "001").Picture(nil)
+	size := img.Bounds()
+	for y := range size.Dy() {
+		black := 0
+		for x := range size.Dx() {
+			if img.GrayAt(x, y).Y == 0 {
+				black++
+			}
+		}
+		if black > size.Dx()*3/4 {
+			t.Fatalf("row %d is black across %d of %d dots", y, black, size.Dx())
+		}
 	}
 }

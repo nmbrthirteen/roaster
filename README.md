@@ -237,7 +237,9 @@ the share page and from a reprint. Windows keeps a copy of a print job if
 **Keep printed documents** is on for the printer, so leave that off.
 
 The stand keeps the last result in `last-receipt.json` beside its settings, so
-**Reprint the last receipt** works after a restart. The photo is not in it.
+**Reprint the last receipt** works after a restart. The photo is not in it. The file also carries the ticket
+number the short receipt prints: every result takes the next one, printed or not,
+and without the file the count starts again at 1.
 
 The menu also sets:
 
