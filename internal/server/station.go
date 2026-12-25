@@ -276,11 +276,15 @@ func (s *station) setModelProvider(v string) error {
 	return config.Save(path, saved)
 }
 
-// keep holds a finished roast for its receipt. The last one is also written
+// keep numbers a finished roast and holds it for its receipt. The last one is also written
 // down, so it still prints after the app restarts. A photo is never encoded.
 func (s *station) keep(r roast.Roast) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	r.Number = 1
+	if s.lastRoast != nil {
+		r.Number = s.lastRoast.Number + 1
+	}
 	s.roasts[r.Code] = r
 	s.lastRoast = &r
 	raw, err := json.Marshal(r)

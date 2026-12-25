@@ -127,3 +127,21 @@ func TestFontModeDrawsALineItsFontCannotSet(t *testing.T) {
 		t.Error("a Georgian line should go as a raster")
 	}
 }
+
+// Rows of one byte feed as fast as the motor runs. The gap that leads into the
+// first text after a logo goes at the text's own pace, so the paper does not
+// brake at once.
+func TestTheGapAfterALogoFeedsAtTheTextsPace(t *testing.T) {
+	SetTextAsImage(true)
+	d := &Doc{}
+	d.Add(Image{Name: "logo"}, Feed{Lines: 1}, Text{Value: "Title"}, Feed{Lines: 12}, Text{Value: "x"})
+	job := d.ESCPOS(Assets{"logo": blankRaster(64, 8)})
+
+	full := byte(Width() * dotsPerCol / 8)
+	if want := []byte{gs, 'v', '0', 0, full, 0}; !bytes.Contains(job, want) {
+		t.Error("the gap after the logo should go at full width")
+	}
+	if want := []byte{gs, 'v', '0', 0, 1, 0}; !bytes.Contains(job, want) {
+		t.Error("a gap further down should stay one byte wide")
+	}
+}

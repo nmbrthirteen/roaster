@@ -158,6 +158,12 @@ func (s escposSink) band(r Raster) {
 		for _, u := range used[y:end] {
 			xb = max(xb, u)
 		}
+		// The gap between a logo and the text under it goes at the text's pace.
+		// Fed at full speed, the paper would have to brake at the first letters,
+		// and a motor that stalls there prints the rest on one line.
+		if y == 0 && used[0] == 0 && end < r.Height {
+			xb = full
+		}
 		writeRasterHeader(s.b, xb, end-y)
 		for row := y; row < end; row++ {
 			s.b.Write(r.Bits[row*full : row*full+xb])

@@ -85,6 +85,10 @@ type Roast struct {
 
 	Hiring string `json:"hiring"` // stub line, filled from open vacancies
 
+	// Number is this result's place in the stand's own count. The stand sets
+	// it, so it is missing on the roast service and the share page.
+	Number int `json:"number,omitempty"`
+
 	// Scenario is the key of the questions a questions-pack roast answered,
 	// and Answers each question with the option picked.
 	Scenario string    `json:"scenario,omitempty"`

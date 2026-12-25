@@ -94,7 +94,7 @@ func (r Roast) answered(ev event.Event, terminal string) *receipt.Doc {
 		title = ev.Receipt.Title
 	}
 	if sc.Result.Receipt == event.ReceiptShort {
-		return r.brief(ev, sc, title, terminal)
+		return r.brief(ev, sc, title)
 	}
 	heavy := receipt.Rule{Char: ev.HeavyRuleChar()}
 	d := masthead(ev, title, terminal)
@@ -141,14 +141,12 @@ func (r Roast) answered(ev event.Event, terminal string) *receipt.Doc {
 // brief is the short questions receipt: the result under the verdict heading,
 // the first line of each section between light rules, then the stub. The share page keeps the
 // answers, so the receipt leaves them out.
-func (r Roast) brief(ev event.Event, sc event.Scenario, title, terminal string) *receipt.Doc {
+func (r Roast) brief(ev event.Event, sc event.Scenario, title string) *receipt.Doc {
 	d := &receipt.Doc{}
 	head := receipt.Style{Align: receipt.AlignCenter, Bold: true, Double: true}
 	if len([]rune(title)) > receipt.Width()/2 {
 		head = receipt.Style{Align: receipt.AlignCenter, Bold: true, Tall: true}
 	}
-	// Paper is already white, so a white title needs a black bar around it.
-	head.Invert = true
 	heavy := receipt.Rule{Char: ev.HeavyRuleChar()}
 	light := receipt.Rule{Char: ev.RuleChar()}
 	d.Add(
@@ -157,7 +155,8 @@ func (r Roast) brief(ev event.Event, sc event.Scenario, title, terminal string) 
 		gap,
 		receipt.Text{Value: title, Style: head, Bleed: true},
 		gap,
-		receipt.Text{Value: fmt.Sprintf("#%s | %s", terminal, r.At.Format("2 Jan 2006, 15:04")), Style: center},
+		heavy,
+		receipt.Text{Value: fmt.Sprintf("#%03d | %s", r.Number, r.At.Format("2 Jan 2006, 15:04")), Style: center},
 		heavy,
 		gap,
 	)
